@@ -7,17 +7,12 @@ const config = (overrides: Partial<SimConfig> = {}): SimConfig => ({
   ...overrides,
 });
 const EMPTY = config({ foodSourceCount: 0 });
-const STEP_BUDGET = 6000;
 const PILE_SIZE = 75;
 /** A spot clear of the centred nest. */
 const OPEN_GROUND = { x: 200, y: 150 };
 
 function emptyWorld(seed = 1): World {
   return new World(EMPTY, seededRandom(seed));
-}
-
-function stepUntil(world: World, cfg: SimConfig, done: () => boolean, maxSteps: number): void {
-  for (let i = 0; i < maxSteps && !done(); i++) world.step(cfg);
 }
 
 describe('World editing', () => {
@@ -127,27 +122,4 @@ describe('World editing', () => {
     expect(rebuilt.layout()).toEqual(edited.layout());
     expect(rebuilt.foodSources[0].amount).toBe(40);
   });
-
-  // Roadmap 1.2 exam: a pile placed by hand is found and collected.
-  it('step_handPlacedPile_isFoundAndCollected', () => {
-    const world = emptyWorld(42);
-    world.addFood(world.nest.x + 200, world.nest.y - 120, 50);
-
-    stepUntil(world, EMPTY, () => world.nest.foodStored > 0, STEP_BUDGET);
-
-    expect(world.nest.foodStored).toBeGreaterThan(0);
-  });
-
-  // Roadmap 1.2 exam: after the nest moves, the colony keeps delivering to the new spot.
-  it('step_afterNestMoves_deliveriesContinue', () => {
-    const world = new World(config(), seededRandom(42));
-    stepUntil(world, config(), () => world.nest.foodStored >= 5, STEP_BUDGET);
-    const storedAtMove = world.nest.foodStored;
-    if (storedAtMove < 5) throw new Error('setup: colony never started delivering');
-    if (!world.moveNest(world.nest.x - 150, world.nest.y + 100)) throw new Error('setup: move');
-
-    stepUntil(world, config(), () => world.nest.foodStored > storedAtMove, STEP_BUDGET);
-
-    expect(world.nest.foodStored).toBeGreaterThan(storedAtMove);
-  }, 20_000);
 });

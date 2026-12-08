@@ -1,8 +1,8 @@
-import { Cell } from './cell';
-import { seededRandom } from './random';
-import { DEFAULT_CONFIG, SimConfig } from './sim-config';
-import { PHEROMONE_CELL_SIZE, World, WORLD_HEIGHT } from './world';
-import { WorldLayout } from './world-layout';
+import { Cell } from '../cell';
+import { seededRandom } from '../random';
+import { DEFAULT_CONFIG, SimConfig } from '../sim-config';
+import { PHEROMONE_CELL_SIZE, World, WORLD_HEIGHT } from '../world';
+import { WorldLayout } from '../world-layout';
 
 /**
  * The classic double-bridge experiment: a wall between the nest and the food with two gaps. The

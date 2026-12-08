@@ -71,19 +71,32 @@ the items are listed in build order. Every item lists:
   wall all get home within 4,000 steps (was 0 of 40 before wall following, 3 seeds).
 - **Known gap:** the food trail still runs straight from the pile into the wall (1.4).
 
-### 1.4 Trails that bend round walls (was 1.3.2)
+### 1.4 Trails that bend round walls (was 1.3.2) — built
 
-- **Today:** loaded ants walk round a wall, but the food trail they leave runs straight from the
-  pile into the wall, so new foragers pile up at the wall and have to find the way round
-  themselves. Measured in the browser with a near-full-height wall between nest and two piles:
-  134 units delivered by step 10,000.
-- **Change:** while an ant is wall-following, its deposits keep marking the path it actually
-  walks (round the end), and the dead-end stretch into the wall fades because it is no longer
-  reinforced. Options to compare: keep freshness from resetting during a detour, lay a stronger
-  trail on the detour, or have searching ants that hit a wall start wall following too.
-- **Exam:** with a long wall between the nest and a pile, more of the food-trail strength near
-  the wall lies on the route round its end than on the stretch ending at the wall by step N, and
-  deliveries by step 10,000 at least double compared with 1.3, across 3 seeds.
+- **Before:** the food trail faded about 400 steps (`trailMemory`) after a pile, but the way round
+  a long wall takes about 640, so the nest side had no food trail leading to the gaps. Loaded
+  ants also spent 60% of their steps on home scent laid by wandering ants, which led nowhere in
+  particular. Exam scene (wall nearly the full height of the world between the nest and two
+  piles, seeds 1–3): 409 units delivered by step 10,000, against all 600 by about step 3,000
+  with no wall.
+- **Change:**
+  - Steps spent following a wall don't age the trail, up to `trailMemory` of them per trip.
+  - A loaded ant follows home scent only while heading within 90° of where it remembers home is
+    (path integration vetoes the scent). Pausing the ageing alone breaks the two-bridge result
+    (the long route stops being penalised); the veto restores it. 60° breaks two-bridge, 120°
+    helps less. Ignoring scent for the rest of a trip after meeting a wall also breaks
+    two-bridge, so it was dropped.
+  - Wall following rebuilt as a hand on the wall (the robot "Bug" algorithms), after a V of
+    walls trapped loaded ants: an ant keeps one side against the wall and leaves it only when
+    the way home is clear **and** it is closer to home than where it hit the wall. Scent is
+    ignored only while following a wall. A\* was considered and rejected for steering: it needs
+    the whole map, which real ants don't have; it may come back as an "optimal route" overlay.
+  - Tests: slow exams moved to `src/app/sim/exams/*.exam.spec.ts`, run with `npm run exams`.
+- **Exams:**
+  - `detour-trail.exam.spec.ts`: deliveries ≥ 2× before (818): **1,046**; food trail on the
+    nest side by the gaps ≥ 5× before (455): **585** (per seed 341, 3, 241, so it varies).
+  - `v-wall.exam.spec.ts`: 40 loaded ants stranded inside a V whose point faces the nest all get
+    home within 4,000 steps on 3 seeds (0 of 40 before).
 
 ### 1.5 Presets, save/load and charts (was 1.4)
 
@@ -172,7 +185,9 @@ the items are listed in build order. Every item lists:
 | Nurse   | stays home and speeds up making new ants                                                         | stays inside the nest radius          |
 
 - **Seam:** the **pluggable ant-behaviour strategy**, one behaviour per caste. Each ant gets a
-  `caste` and caste stats (speed, health, damage, carrying capacity).
+  `caste` and caste stats (speed, health, damage, carrying capacity). Strategies report what the
+  ant did (for example "walking along a wall", today a boolean from `steer`), and the deposit
+  step decides what that means for the trail; strategies don't set deposit rules themselves.
 - **Allocation, an open decision:**
   - (a) Fixed birth ratios set with sliders.
   - (b) **Response-threshold task allocation**, a well-known model of how real colonies divide

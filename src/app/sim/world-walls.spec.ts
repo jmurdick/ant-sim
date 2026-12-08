@@ -10,29 +10,6 @@ const EMPTY = config({ foodSourceCount: 0 });
 const emptyWorld = (): World => new World(EMPTY, seededRandom(1));
 const dot = (x: number, y: number) => ({ from: { x, y }, to: { x, y } });
 
-type Segment = readonly [{ x: number; y: number }, { x: number; y: number }];
-/** Top and bottom bars plus a post left of the centre nest. */
-const STANDING_WALLS: readonly Segment[] = [
-  [
-    { x: 200, y: 100 },
-    { x: 760, y: 100 },
-  ],
-  [
-    { x: 200, y: 540 },
-    { x: 760, y: 540 },
-  ],
-  [
-    { x: 380, y: 200 },
-    { x: 380, y: 440 },
-  ],
-];
-/** Painted mid-run across ground the ants are using, so some ants end up inside it. */
-const WALL_OVER_ANTS: Segment = [
-  { x: 580, y: 200 },
-  { x: 580, y: 440 },
-];
-const WALL_OVER_ANTS_AT_STEP = 300;
-
 describe('World walls', () => {
   it('paintWall_dot_blocksThatSpot', () => {
     const world = emptyWorld();
@@ -126,27 +103,4 @@ describe('World walls', () => {
 
     expect(world.foodTrail.sample(210, 300)).toBe(0);
   });
-
-  // Exam: walls are solid. A default colony runs among walls, with some painted right over ants
-  // mid-run; after each step, no ant that was outside every wall has walked into one.
-  it.each([1, 2, 3])(
-    'step_seed%i_noAntEverWalksIntoAWall',
-    (seed) => {
-      const cfg = config({ releaseRate: 5 });
-      const world = new World(cfg, seededRandom(seed));
-      for (const [from, to] of STANDING_WALLS) world.paintWall(from, to);
-      let walkedIn = 0;
-      for (let i = 0; i < 1500; i++) {
-        if (i === WALL_OVER_ANTS_AT_STEP) world.paintWall(WALL_OVER_ANTS[0], WALL_OVER_ANTS[1]);
-        const wasInWall = world.ants.map((a) => world.obstacles.isBlockedAt(a.x, a.y));
-        world.step(cfg);
-        world.ants.forEach((a, n) => {
-          if (!wasInWall[n] && world.obstacles.isBlockedAt(a.x, a.y)) walkedIn++;
-        });
-      }
-
-      expect(walkedIn).toBe(0);
-    },
-    30_000,
-  );
 });

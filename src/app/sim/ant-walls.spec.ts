@@ -50,6 +50,8 @@ function antAt(x: number, y: number, angle: number): Ant {
     nestOffsetX: 0,
     nestOffsetY: 0,
     wallSide: 0,
+    wallHitDistance: 0,
+    detourSteps: 0,
   };
 }
 
@@ -175,10 +177,13 @@ describe('stepAnt with walls', () => {
   describe('walking round a wall on the way home', () => {
     /** Within WALL_PROBE_DISTANCE (12) of the wall, so the wall counts as in the way. */
     const NEAR_WALL_X = WALL_LEFT_EDGE - 8;
-    /** Path-integration offset for a home 200 units due east (offsets point nest → ant). */
-    const HOME_200_EAST = -200;
+    const HOME_DISTANCE = 200;
+    /** Path-integration offset for a home HOME_DISTANCE due east (offsets point nest → ant). */
+    const HOME_200_EAST = -HOME_DISTANCE;
     const PICKS_SIDE_PLUS = () => 0.1;
     const PICKS_SIDE_MINUS = () => 0.9;
+    /** Steps since the ant last touched food: any count well inside trailMemory. */
+    const TRIP_SO_FAR = 50;
 
     /** Loaded, no scent anywhere, and home lies due east, straight through the wall. */
     const homingAnt = (overrides: Partial<Ant> = {}): Ant => ({
@@ -191,7 +196,7 @@ describe('stepAnt with walls', () => {
     it.each([
       { random: PICKS_SIDE_PLUS, side: 1, turn: 'south' },
       { random: PICKS_SIDE_MINUS, side: -1, turn: 'north' },
-    ])('stepAnt_wayHomeBlocked_picksSide$side_andTurnsAlongTheWall', ({ random, side }) => {
+    ])('stepAnt_wayHomeBlocked_turnsAlongTheWallOnSide $side', ({ random, side }) => {
       const ant = homingAnt();
 
       stepAnt(ant, { ...withVerticalWall(surroundings()), random }, config);
@@ -220,7 +225,7 @@ describe('stepAnt with walls', () => {
       expect({ wallSide: ant.wallSide, angle: ant.angle }).toEqual({ wallSide: 0, angle: 0 });
     });
 
-    it('stepAnt_wayHomeClearAgain_headsHomeAndKeepsItsSideForTheTrip', () => {
+    it('stepAnt_leftTheWall_headsHomeAndKeepsItsSideForTheTrip', () => {
       const ant = homingAnt({ wallSide: 1 });
 
       stepAnt(ant, surroundings(), config);
@@ -228,27 +233,104 @@ describe('stepAnt with walls', () => {
       expect({ wallSide: ant.wallSide, angle: ant.angle }).toEqual({ wallSide: 1, angle: 0 });
     });
 
-    it('stepAnt_insideCorner_turnsTheSameWayAgainOntoTheNextFace', () => {
-      // A wall east of the ant and a wall just north of it; side -1 would walk north along the
-      // east wall, but that is blocked too, so it turns once more, to the west.
+    it('stepAnt_followingIntoACorner_turnsAwayFromTheWallAhead', () => {
+      // Walking north with the east wall on its right (side -1), it meets a wall just north of
+      // it: a corner, so it turns away from the wall ahead, toward the west.
       const world = withVerticalWall(surroundings());
       world.obstacles.block(Array.from({ length: GRID_CELLS }, (_, col) => ({ col, row: 24 })));
-      const ant = homingAnt({ y: 108, angle: Math.PI / 2, wallSide: -1 });
+      const ant = homingAnt({
+        y: 108,
+        angle: -Math.PI / 2,
+        wallSide: -1,
+        wallHitDistance: HOME_DISTANCE,
+      });
 
       stepAnt(ant, world, config);
 
-      // Facing south, turning toward west is clockwise: the angle goes up by one turn step.
-      expect(ant.angle).toBeCloseTo(Math.PI / 2 + config.turnRate, 9);
+      // Facing north, turning toward west is anticlockwise: the angle goes down by one turn step.
+      expect(ant.angle).toBeCloseTo(-Math.PI / 2 - config.turnRate, 9);
+    });
+
+    it('stepAnt_walkingAlongAWall_doesNotAgeItsTrail', () => {
+      const ant = homingAnt({ stepsSinceTarget: TRIP_SO_FAR });
+
+      stepAnt(ant, withVerticalWall(surroundings()), config);
+
+      expect(ant.stepsSinceTarget).toBe(TRIP_SO_FAR);
+    });
+
+    it('stepAnt_detourBudgetUsedUp_agesItsTrailAgain', () => {
+      const ant = homingAnt({ stepsSinceTarget: TRIP_SO_FAR, detourSteps: config.trailMemory });
+
+      stepAnt(ant, withVerticalWall(surroundings()), config);
+
+      expect(ant.stepsSinceTarget).toBe(TRIP_SO_FAR + 1);
+    });
+
+    it('stepAnt_deliveringFood_resetsItsDetourBudget', () => {
+      const atNest = { x: 100, y: 100 };
+      const world = { ...surroundings(), nest: { ...atNest, radius: 10, foodStored: 0 } };
+      const ant = homingAnt({ ...atNest, detourSteps: config.trailMemory });
+
+      stepAnt(ant, world, config);
+
+      expect(ant.detourSteps).toBe(0);
+    });
+
+    it('stepAnt_wayHomeClear_agesItsTrailByOneStep', () => {
+      const ant = homingAnt({ stepsSinceTarget: TRIP_SO_FAR });
+
+      stepAnt(ant, surroundings(), config);
+
+      expect(ant.stepsSinceTarget).toBe(TRIP_SO_FAR + 1);
+    });
+
+    it('stepAnt_wayHomeClearButFartherThanWhereItHitTheWall_keepsFollowingTheWall', () => {
+      // As at the mouth of a V: the straight line home is clear, but it leads back into the V.
+      const ant = homingAnt({ wallSide: 1, wallHitDistance: HOME_DISTANCE / 2 });
+
+      stepAnt(ant, surroundings(), config);
+
+      // Still following: no wall on its right any more, so it turns back toward where it was.
+      expect({ wallHitDistance: ant.wallHitDistance, angle: ant.angle }).toEqual({
+        wallHitDistance: HOME_DISTANCE / 2,
+        angle: -config.turnRate,
+      });
+    });
+
+    it('stepAnt_wayHomeClearAndCloserThanWhereItHitTheWall_leavesTheWall', () => {
+      const ant = homingAnt({ wallSide: 1, wallHitDistance: HOME_DISTANCE * 2 });
+
+      stepAnt(ant, surroundings(), config);
+
+      expect({ wallHitDistance: ant.wallHitDistance, angle: ant.angle }).toEqual({
+        wallHitDistance: 0,
+        angle: 0,
+      });
+    });
+
+    it('stepAnt_followingAWallWithHomeScentAround_keepsFollowingTheWall', () => {
+      // Scent ahead would keep it straight; following the wall turns it back toward the wall.
+      const world = surroundings();
+      world.homeTrail.deposit(NEAR_WALL_X + 14, 100, 5);
+      const ant = homingAnt({ wallSide: 1, wallHitDistance: HOME_DISTANCE / 2 });
+
+      stepAnt(ant, world, config);
+
+      expect(ant.angle).toBeCloseTo(-config.turnRate, 9);
     });
 
     it('stepAnt_deliveringFood_forgetsItsWallSide', () => {
       const atNest = { x: 100, y: 100 };
       const world = { ...surroundings(), nest: { ...atNest, radius: 10, foodStored: 0 } };
-      const ant = homingAnt({ ...atNest, wallSide: 1 });
+      const ant = homingAnt({ ...atNest, wallSide: 1, wallHitDistance: HOME_DISTANCE });
 
       stepAnt(ant, world, config);
 
-      expect(ant.wallSide).toBe(0);
+      expect({ wallSide: ant.wallSide, wallHitDistance: ant.wallHitDistance }).toEqual({
+        wallSide: 0,
+        wallHitDistance: 0,
+      });
     });
   });
 });

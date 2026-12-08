@@ -29,36 +29,57 @@ export interface AntSurroundings {
 /** Within this distance of where it believes the nest is, a lost ant searches locally instead. */
 export const HOME_SEARCH_RADIUS = 12;
 
+/** Ant.wallHitDistance while the ant is not following a wall. */
+export const NOT_FOLLOWING_WALL = 0;
+
 /** How far ahead an ant checks for a wall in the direction it wants to go. */
 const WALL_PROBE_DISTANCE = 12;
 
 /** Walking straight to a visible target turns this many times faster than scent-following. */
 const TARGET_TURN_MULTIPLIER = 2;
 
-/** Advances one ant by one step: steer, move, remember the path, interact, then lay pheromone. */
+/**
+ * Advances one ant by one step: steer, move, remember the path, interact, lay pheromone, then age
+ * the trail (see `ageTrail`).
+ */
 export function stepAnt(ant: Ant, world: AntSurroundings, config: SimConfig): void {
-  steer(ant, world, config);
+  const followingWall = steer(ant, world, config);
   const startX = ant.x;
   const startY = ant.y;
   move(ant, world, config.antSpeed);
   rememberPath(ant, ant.x - startX, ant.y - startY, world, config.navigationError);
   interact(ant, world);
   layPheromone(ant, world, config);
+  ageTrail(ant, followingWall, config.trailMemory);
 }
 
-function steer(ant: Ant, world: AntSurroundings, config: SimConfig): void {
+/**
+ * Ages the trail by one step, except for steps spent walking along a wall, up to `trailMemory` of
+ * them per trip. The way round a long wall can take longer than `trailMemory`, and the trail
+ * would fade before it got round. The budget stops an ant that circles a wall forever (its sense
+ * of home has drifted inside a wall block) from laying fresh trail forever.
+ */
+function ageTrail(ant: Ant, followingWall: boolean, trailMemory: number): void {
+  if (followingWall && ant.detourSteps < trailMemory) ant.detourSteps++;
+  else ant.stepsSinceTarget++;
+}
+
+/** Turns the ant for this step. Returns whether it is walking along a wall on its way home. */
+function steer(ant: Ant, world: AntSurroundings, config: SimConfig): boolean {
+  let followingWall = false;
   const target = visibleTarget(ant, world);
   if (target) {
     const bearing = Math.atan2(target.y - ant.y, target.x - ant.x);
     turnToward(ant, bearing, config.turnRate * TARGET_TURN_MULTIPLIER);
   } else if (ant.carryingFood) {
-    // Scent first, so trails stay the main signal; the home vector is the fallback.
-    if (!followScent(ant, world.homeTrail, world.obstacles, config))
-      steerByHomeVector(ant, world, config);
+    // A wall being followed comes first, then scent, then the home vector.
+    const followedScent = !isFollowingWall(ant) && followHomeScent(ant, world, config);
+    if (!followedScent) followingWall = steerByHomeVector(ant, world, config);
   } else {
     followScent(ant, world.foodTrail, world.obstacles, config);
   }
   ant.angle += (world.random() * 2 - 1) * config.wanderStrength;
+  return followingWall;
 }
 
 /** The nest when carrying food, otherwise the nearest non-empty food source, if close enough. */
@@ -105,49 +126,103 @@ function followScent(
 }
 
 /**
+ * Follows home scent only while the ant is heading within 90° of where it believes home is (in
+ * any direction once it is near that spot, where the home vector is no guide). Home scent is laid
+ * by ants wandering every way, so followed blindly it can lead a loaded ant away from home. A
+ * tighter limit (60°) breaks the two-bridge result; a looser one (120°) helps less round walls.
+ * Returns false when the ant should steer by its home vector instead.
+ */
+function followHomeScent(ant: Ant, world: AntSurroundings, config: SimConfig): boolean {
+  return isHeadingHomeward(ant) && followScent(ant, world.homeTrail, world.obstacles, config);
+}
+
+/** Within 90° of the believed home bearing, or anywhere once near the believed nest. */
+function isHeadingHomeward(ant: Ant): boolean {
+  return isNearBelievedNest(ant) || Math.cos(homeBearing(ant) - ant.angle) > 0;
+}
+
+/**
  * Heads back along the remembered path; near the believed nest spot, keeps wandering to search.
- * When a wall blocks the way home, it walks along the wall instead (see `alongWall`).
+ * When a wall blocks the way home, it follows the wall (see `headingAlongWall`) and returns true.
  */
 function steerByHomeVector(
   ant: Ant,
   { obstacles: walls, random }: Pick<AntSurroundings, 'obstacles' | 'random'>,
   config: SimConfig,
-): void {
-  const offsetSquared = ant.nestOffsetX ** 2 + ant.nestOffsetY ** 2;
-  if (offsetSquared <= HOME_SEARCH_RADIUS ** 2) return;
-  const home = Math.atan2(-ant.nestOffsetY, -ant.nestOffsetX);
-  if (isClearToward(ant, walls, home)) {
-    turnToward(ant, home, config.turnRate);
-    return;
+): boolean {
+  if (isNearBelievedNest(ant)) {
+    stopFollowingWall(ant);
+    return false;
   }
-  if (ant.wallSide === 0) ant.wallSide = random() < 0.5 ? 1 : -1;
-  turnToward(ant, alongWall(ant, walls, home, ant.wallSide), config.turnRate);
+  const home = homeBearing(ant);
+  const homeDistance = Math.hypot(ant.nestOffsetX, ant.nestOffsetY);
+  const wayHomeClear = isClearToward(ant, walls, home);
+  if (isFollowingWall(ant)) {
+    if (!canLeaveWall(ant, wayHomeClear, homeDistance)) {
+      turnToward(ant, headingAlongWall(ant, walls, pickWallSide(ant, random)), config.turnRate);
+      return true;
+    }
+    // The side is kept for the rest of the trip, so the next wall is walked round the same way.
+    stopFollowingWall(ant);
+  }
+  if (wayHomeClear) {
+    turnToward(ant, home, config.turnRate);
+    return false;
+  }
+  // homeDistance > HOME_SEARCH_RADIUS > 0 here, so it can't be mistaken for NOT_FOLLOWING_WALL.
+  ant.wallHitDistance = homeDistance;
+  turnToward(ant, headingAlongWall(ant, walls, pickWallSide(ant, random)), config.turnRate);
+  return true;
 }
 
 /**
- * Wall following, the way real ants get round obstacles: the heading along the face of the wall
- * that blocks `desired`, turned toward `side`. Keeping the same side carries the ant past
- * corners and round the wall's end. At an inside corner (the face is blocked too) it turns the
- * same way again, onto the next face.
+ * Leave the wall only once the way home is clear AND the ant is closer to home than where it hit
+ * the wall. In a V or any pocket the way home looks clear at the mouth, and leaving there leads
+ * straight back in. An ant whose sense of home has drifted inside a wall block never meets this
+ * and circles the block: it is lost either way, and `ageTrail` stops it laying fresh trail.
  */
-function alongWall(ant: Ant, walls: ObstacleGrid, desired: number, side: 1 | -1): number {
+function canLeaveWall(ant: Ant, wayHomeClear: boolean, homeDistance: number): boolean {
+  return wayHomeClear && homeDistance < ant.wallHitDistance;
+}
+
+/** Whether the ant is walking along a wall on its way home (it hit one and hasn't left it). */
+function isFollowingWall(ant: Ant): boolean {
+  return ant.wallHitDistance !== NOT_FOLLOWING_WALL;
+}
+
+function stopFollowingWall(ant: Ant): void {
+  ant.wallHitDistance = NOT_FOLLOWING_WALL;
+}
+
+/** The ant's wall side for this trip, picked at random the first time it meets a wall. */
+function pickWallSide(ant: Ant, random: RandomSource): 1 | -1 {
+  if (ant.wallSide !== 0) return ant.wallSide;
+  const side = random() < 0.5 ? 1 : -1;
+  ant.wallSide = side;
+  return side;
+}
+
+/**
+ * Wall following with a hand on the wall, the way real ants and the robot "Bug" algorithms get
+ * round obstacles. The wall is kept on one side: on the right of the heading for `side` 1, on
+ * the left for -1 (headings grow clockwise on screen). A wall ahead means a corner, so turn away
+ * from it; a wall that has fallen away on the wall side means an end or an outside corner, so
+ * turn back toward it; otherwise carry on along it. Returns the heading to steer for.
+ */
+function headingAlongWall(ant: Ant, walls: ObstacleGrid, side: 1 | -1): number {
   const quarterTurn = (side * Math.PI) / 2;
-  const along = facingWall(ant, walls, desired) + quarterTurn;
-  return isClearToward(ant, walls, along) ? along : along + quarterTurn;
+  if (!isClearToward(ant, walls, ant.angle)) return ant.angle + quarterTurn;
+  const towardWall = ant.angle - quarterTurn;
+  return isClearToward(ant, walls, towardWall) ? towardWall : ant.angle;
+}
+/** Whether the ant is within HOME_SEARCH_RADIUS of where it believes the nest is. */
+function isNearBelievedNest(ant: Ant): boolean {
+  return ant.nestOffsetX ** 2 + ant.nestOffsetY ** 2 <= HOME_SEARCH_RADIUS ** 2;
 }
 
-/**
- * Walls are made of axis-aligned cells, so the face in the way is either upright (blocking the
- * horizontal part of `desired`) or flat (blocking the vertical part). Returns the heading straight
- * at that face. At an outside corner, where neither part alone is blocked, returns `desired`, so
- * the ant goes round the corner on a tangent.
- */
-function facingWall(ant: Ant, walls: ObstacleGrid, desired: number): number {
-  const horizontal = Math.cos(desired) >= 0 ? 0 : Math.PI;
-  if (!isClearToward(ant, walls, horizontal)) return horizontal;
-  const vertical = Math.sin(desired) >= 0 ? Math.PI / 2 : -Math.PI / 2;
-  if (!isClearToward(ant, walls, vertical)) return vertical;
-  return desired;
+/** The direction the ant believes the nest lies in (path integration). */
+function homeBearing(ant: Ant): number {
+  return Math.atan2(-ant.nestOffsetY, -ant.nestOffsetX);
 }
 
 /** Whether no wall lies within WALL_PROBE_DISTANCE of the ant in the direction `heading`. */
@@ -159,7 +234,8 @@ function isClearToward(ant: Ant, walls: ObstacleGrid, heading: number): boolean 
   return walls.hasLineOfSight(ant, probe);
 }
 
-/** Scent at a sensor tip; a sensor inside a wall smells nothing. */ function senseAt(
+/** Scent at a sensor tip; a sensor inside a wall smells nothing. */
+function senseAt(
   ant: Ant,
   trail: PheromoneGrid,
   walls: ObstacleGrid,
@@ -266,22 +342,23 @@ function interact(ant: Ant, world: AntSurroundings): void {
 }
 
 /**
- * Turns back the way it came, restarts trail freshness and forgets its wall side, as it has just
- * touched a target and starts a new trip.
+ * Turns back the way it came, restarts trail freshness and forgets its wall side and detour
+ * budget, as it has just touched a target and starts a new trip.
  */
 function reverseAtTarget(ant: Ant): void {
   ant.angle += Math.PI;
   ant.wallSide = 0;
+  stopFollowingWall(ant);
+  ant.detourSteps = 0;
   ant.stepsSinceTarget = 0;
 }
 
-/** Deposit fades linearly with time since the last target, so trails form a gradient toward it. */
+/** Deposit fades linearly with the trail's age, so trails form a gradient toward the target. */
 function layPheromone(ant: Ant, world: AntSurroundings, config: SimConfig): void {
   const { depositRate, trailMemory } = config;
   const freshness = Math.max(0, 1 - ant.stepsSinceTarget / Math.max(1, trailMemory));
   const trail = ant.carryingFood ? world.foodTrail : world.homeTrail;
   trail.deposit(ant.x, ant.y, depositRate * freshness);
-  ant.stepsSinceTarget++;
 }
 
 function distance(a: { x: number; y: number }, b: { x: number; y: number }): number {

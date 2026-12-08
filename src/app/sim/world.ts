@@ -216,6 +216,8 @@ export class World implements AntSurroundings {
       nestOffsetX: 0,
       nestOffsetY: 0,
       wallSide: 0,
+      wallHitDistance: 0,
+      detourSteps: 0,
     }));
   }
 

@@ -1,7 +1,7 @@
-import { seededRandom } from './random';
-import { DEFAULT_CONFIG, SimConfig } from './sim-config';
-import { PHEROMONE_CELL_SIZE, World } from './world';
-import { WorldLayout } from './world-layout';
+import { seededRandom } from '../random';
+import { DEFAULT_CONFIG, SimConfig } from '../sim-config';
+import { PHEROMONE_CELL_SIZE, World } from '../world';
+import { WorldLayout } from '../world-layout';
 
 /**
  * Exam for wall following (reported 2026-12-08: loaded ants piled up behind a long wall).

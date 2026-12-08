@@ -47,6 +47,8 @@ function antFacingEast(overrides: Partial<Ant> = {}): Ant {
     nestOffsetX: 0,
     nestOffsetY: 0,
     wallSide: 0,
+    wallHitDistance: 0,
+    detourSteps: 0,
     ...overrides,
   };
 }
@@ -182,7 +184,41 @@ describe('stepAnt', () => {
     const world = surroundings();
     const left = sensorPoint(-SENSOR_ANGLE);
     world.homeTrail.deposit(left.x, left.y, STRONG_SCENT);
-    const ant = antFacingEast({ carryingFood: true, nestOffsetY: -FAR_FROM_NEST });
+    // Home is believed south-east, ahead of the ant: its home vector would turn it right.
+    const ant = antFacingEast({
+      carryingFood: true,
+      nestOffsetX: -FAR_FROM_NEST,
+      nestOffsetY: -FAR_FROM_NEST,
+    });
+
+    stepAnt(ant, world, config);
+
+    expect(ant.angle).toBeCloseTo(-config.turnRate, 6);
+  });
+
+  it('stepAnt_carryingWithHomeScentButHeadingAwayFromHome_steersByRememberedHomeInstead', () => {
+    // Home is believed south-west, behind the east-facing ant: scent would turn it left (north),
+    // its home vector turns it right, toward home.
+    const world = surroundings();
+    const left = sensorPoint(-SENSOR_ANGLE);
+    world.homeTrail.deposit(left.x, left.y, STRONG_SCENT);
+    const ant = antFacingEast({
+      carryingFood: true,
+      nestOffsetX: FAR_FROM_NEST,
+      nestOffsetY: -FAR_FROM_NEST,
+    });
+
+    stepAnt(ant, world, config);
+
+    expect(ant.angle).toBeCloseTo(config.turnRate, 6);
+  });
+
+  it('stepAnt_headingAwayFromHomeButNearBelievedNest_followsHomeScent', () => {
+    // Within HOME_SEARCH_RADIUS the home vector is no guide, so scent is trusted in any direction.
+    const world = surroundings();
+    const left = sensorPoint(-SENSOR_ANGLE);
+    world.homeTrail.deposit(left.x, left.y, STRONG_SCENT);
+    const ant = antFacingEast({ carryingFood: true, nestOffsetX: HOME_SEARCH_RADIUS / 2 });
 
     stepAnt(ant, world, config);
 
