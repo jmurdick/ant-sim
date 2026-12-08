@@ -98,6 +98,16 @@ export const NUMERIC_FIELDS: readonly NumericConfigField[] = [
     appliesOnReset: false,
   },
   {
+    key: 'navigationError',
+    label: 'Navigation error',
+    hint: 'Random error per step in the sense of where home is (radians)',
+    group: 'Ants',
+    min: 0,
+    max: 1,
+    step: 0.01,
+    appliesOnReset: false,
+  },
+  {
     key: 'depositRate',
     label: 'Deposit',
     hint: 'Pheromone laid per step when fresh',

@@ -23,13 +23,19 @@ export interface AntSurroundings {
   readonly random: RandomSource;
 }
 
+/** Within this distance of where it believes the nest is, a lost ant searches locally instead. */
+export const HOME_SEARCH_RADIUS = 12;
+
 /** Walking straight to a visible target turns this many times faster than scent-following. */
 const TARGET_TURN_MULTIPLIER = 2;
 
-/** Advances one ant by one step: steer, move, interact, then lay pheromone. */
+/** Advances one ant by one step: steer, move, remember the path, interact, then lay pheromone. */
 export function stepAnt(ant: Ant, world: AntSurroundings, config: SimConfig): void {
   steer(ant, world, config);
+  const startX = ant.x;
+  const startY = ant.y;
   move(ant, world, config.antSpeed);
+  rememberPath(ant, ant.x - startX, ant.y - startY, world, config.navigationError);
   interact(ant, world);
   layPheromone(ant, world, config);
 }
@@ -39,8 +45,11 @@ function steer(ant: Ant, world: AntSurroundings, config: SimConfig): void {
   if (target) {
     const bearing = Math.atan2(target.y - ant.y, target.x - ant.x);
     turnToward(ant, bearing, config.turnRate * TARGET_TURN_MULTIPLIER);
+  } else if (ant.carryingFood) {
+    // Scent first, so trails stay the main signal; the home vector is the fallback.
+    if (!followScent(ant, world.homeTrail, config)) steerByHomeVector(ant, config);
   } else {
-    followScent(ant, ant.carryingFood ? world.homeTrail : world.foodTrail, config);
+    followScent(ant, world.foodTrail, config);
   }
   ant.angle += (world.random() * 2 - 1) * config.wanderStrength;
 }
@@ -62,15 +71,27 @@ function visibleTarget(ant: Ant, world: AntSurroundings): { x: number; y: number
   return nearest;
 }
 
-/** Classic three-sensor rule: keep straight if the centre is strongest, else turn to the stronger side. */
-function followScent(ant: Ant, trail: PheromoneGrid, config: SimConfig): void {
+/**
+ * Classic three-sensor rule: keep straight if the centre is strongest, else turn to the stronger
+ * side. Returns false when no scent is detected.
+ */
+function followScent(ant: Ant, trail: PheromoneGrid, config: SimConfig): boolean {
   const sensorAngle = (config.sensorAngleDeg * Math.PI) / 180;
   const left = senseAt(ant, trail, -sensorAngle, config.sensorDistance);
   const centre = senseAt(ant, trail, 0, config.sensorDistance);
   const right = senseAt(ant, trail, sensorAngle, config.sensorDistance);
-  if (Math.max(left, centre, right) < SCENT_THRESHOLD) return;
-  if (centre >= left && centre >= right) return;
-  ant.angle += left > right ? -config.turnRate : config.turnRate;
+  if (Math.max(left, centre, right) < SCENT_THRESHOLD) return false;
+  if (centre < left || centre < right) {
+    ant.angle += left > right ? -config.turnRate : config.turnRate;
+  }
+  return true;
+}
+
+/** Heads back along the remembered path; near the believed nest spot, keeps wandering to search. */
+function steerByHomeVector(ant: Ant, config: SimConfig): void {
+  const offsetSquared = ant.nestOffsetX ** 2 + ant.nestOffsetY ** 2;
+  if (offsetSquared <= HOME_SEARCH_RADIUS ** 2) return;
+  turnToward(ant, Math.atan2(-ant.nestOffsetY, -ant.nestOffsetX), config.turnRate);
 }
 
 function senseAt(ant: Ant, trail: PheromoneGrid, offset: number, reach: number): number {
@@ -95,6 +116,34 @@ function move(ant: Ant, world: AntSurroundings, speed: number): void {
     ant.angle = -ant.angle;
     ant.y = Math.max(0, Math.min(world.height, ant.y));
   }
+}
+
+/**
+ * Path integration: adds the step actually taken (dx, dy) to the nest offset, rotated by a random
+ * sensing error of up to ±maxError radians. At the nest the offset is exact again, so it resets.
+ */
+function rememberPath(
+  ant: Ant,
+  dx: number,
+  dy: number,
+  { nest, random }: Pick<AntSurroundings, 'nest' | 'random'>,
+  maxError: number,
+): void {
+  if (distance(ant, nest) <= nest.radius) {
+    ant.nestOffsetX = 0;
+    ant.nestOffsetY = 0;
+    return;
+  }
+  if (maxError <= 0) {
+    ant.nestOffsetX += dx;
+    ant.nestOffsetY += dy;
+    return;
+  }
+  const error = (random() * 2 - 1) * maxError;
+  const cos = Math.cos(error);
+  const sin = Math.sin(error);
+  ant.nestOffsetX += dx * cos - dy * sin;
+  ant.nestOffsetY += dx * sin + dy * cos;
 }
 
 /** Picks up food, drops it at the nest, and refreshes trail strength at either target. */

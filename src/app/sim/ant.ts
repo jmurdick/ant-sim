@@ -6,4 +6,10 @@ export interface Ant {
   carryingFood: boolean;
   /** Steps since the ant last touched the nest or a food source; drives trail strength. */
   stepsSinceTarget: number;
+  /**
+   * The ant's believed offset from the nest (path integration): nest → ant. Built up from its
+   * own movement with some error and reset to zero at the nest. Home lies at minus this offset.
+   */
+  nestOffsetX: number;
+  nestOffsetY: number;
 }

@@ -82,6 +82,8 @@ export class World implements AntSurroundings {
       angle: this.random() * Math.PI * 2,
       carryingFood: false,
       stepsSinceTarget: 0,
+      nestOffsetX: 0,
+      nestOffsetY: 0,
     }));
   }
 

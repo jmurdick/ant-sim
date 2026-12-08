@@ -9,6 +9,7 @@ export interface SimConfig {
   sensorAngleDeg: number;
   sensorDistance: number;
   turnRate: number;
+  navigationError: number;
   depositRate: number;
   trailMemory: number;
   evaporation: number;
@@ -28,6 +29,7 @@ export const DEFAULT_CONFIG: Readonly<SimConfig> = {
   sensorAngleDeg: 35,
   sensorDistance: 14,
   turnRate: 0.3,
+  navigationError: 0.1,
   depositRate: 1.5,
   trailMemory: 400,
   evaporation: 0.006,
