@@ -1,0 +1,39 @@
+<div class="stage">
+  <canvas
+    #canvas
+    role="img"
+    [attr.aria-label]="
+      'Ant colony simulation: ' +
+      simulation.stats().antCount +
+      ' ants, ' +
+      simulation.stats().foodStored +
+      ' food collected'
+    "
+    [style.aspect-ratio]="worldWidth + ' / ' + worldHeight"
+  ></canvas>
+
+  @if (unsupported()) {
+    <p class="banner" role="alert">
+      This browser cannot draw the simulation (no canvas 2D support).
+    </p>
+  }
+  @if (simulation.paused()) {
+    <div class="badge" aria-hidden="true">⏸ Paused</div>
+  }
+  @if (simulation.finished()) {
+    <div class="banner">
+      <span><span aria-hidden="true">🎉</span> All food collected.</span>
+      <button type="button" (click)="simulation.reset()">↻ Reset</button>
+    </div>
+  }
+
+  <!-- Permanent live region: screen readers announce changes to existing regions reliably. -->
+  <div class="visually-hidden" role="status" aria-live="polite">
+    {{ simulation.paused() ? 'Simulation paused' : '' }}
+    {{
+      simulation.finished()
+        ? 'All food collected, ' + simulation.stats().foodStored + ' units in the nest'
+        : ''
+    }}
+  </div>
+</div>

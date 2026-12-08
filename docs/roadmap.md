@@ -1,0 +1,194 @@
+# Ant Simulation Roadmap
+
+Status: draft, 2026-12-08. v1 is built (one colony, wandering, food/home pheromone trails, food
+sources, config panel, reset). See the README for how v1 works.
+
+The phases are ordered by dependency, so each phase builds on the ones before it. Within a
+phase, items can be done in any order. Every item lists:
+- what changes in the sim
+- the code seam it needs
+- an **exam**: a check that can fail, run before it counts as done
+
+## Guiding rules
+
+- **Add a structural change with the first feature that needs it, not earlier.** The seams
+  noted below (pluggable behaviour, named pheromone channels, entity health) are built as part
+  of the first item that uses them.
+- **Keep the engine free of Angular.** `src/app/sim/` stays plain TypeScript and deterministic
+  under a seeded random generator, so emergent behaviour can be unit tested.
+- **Expose every new parameter in the config panel** via `config-fields.ts`, marked live or ↻ on
+  reset.
+- **Keep performance in budget:** at least 300 ants plus new entities within about 8 ms per step
+  on this machine. Add a spatial hash once entities need to find each other (combat, enemies).
+
+---
+
+## Phase 1: Navigation and world editing
+
+### 1.1 Path integration (ants remember the way home)
+- **Change:** each ant keeps a running vector back to the nest. A loaded ant with no home scent
+  heads along that vector instead of wandering. A small per-step error, controlled by a slider,
+  makes the vector less reliable over distance.
+- **Fixes:** the v1 gap where loaded ants get lost once the home trail evaporates.
+- **Exam:** a world where all trails are cleared mid-run delivers every carried unit within N
+  steps. Today this fails.
+
+### 1.2 Interactive canvas editing
+- **Change:** a tool picker in the top bar, with tools for food 🍎, nest 🏠, wall 🧱 and eraser.
+  Click or drag on the canvas to place or remove things.
+- **Seam:** map screen coordinates to world coordinates in `SimCanvas`, and add `World` methods
+  to add and remove entities.
+- **Exam:** a food pile placed by clicking gets found and collected.
+
+### 1.3 Obstacles / terrain
+- **Change:** a blocked-cell grid, drawn with the wall tool. Ants can't enter blocked cells,
+  sensors read zero there, and pheromone doesn't diffuse through walls.
+- **Shows:** ACO finding the shortest path around a barrier, the classic two-bridge experiment.
+- **Exam:** in a two-route maze, most traffic ends up on the shorter route by step N, checked
+  across 3 random seeds.
+
+### 1.4 Presets, save/load and charts
+- **Change:**
+  - Named presets stored in localStorage: config plus world layout (walls, food, nest).
+  - Export and import presets as JSON.
+  - A small chart of food collected and ants alive over time.
+- **Why this early:** every later phase needs tuning, and comparing runs needs saved setups and
+  graphs.
+- **Exam:** save, reload the page and load the preset again; the world matches the original
+  exactly.
+
+---
+
+## Phase 2: Colony life
+
+### 2.1 Energy, birth and death
+- **Change:**
+  - Ants spend energy as they move and eat from the nest's store.
+  - The nest turns stored food into new ants, with a cost per ant set by a slider.
+  - Ants die of starvation or old age.
+  - The colony grows or shrinks with how well it forages.
+- **Seam:** an ant list that can grow and shrink during a run (v1's is fixed at reset), and a
+  `Colony` object that owns the nest, food store and population.
+- **Exam:** a colony with no reachable food dies out; one with plenty of food grows.
+
+### 2.2 Castes (workers, warriors and others)
+| Caste | Role | Look |
+|---|---|---|
+| Worker | foraging (v1 behaviour) | 🐜 |
+| Warrior | patrols near the nest, answers alarm pheromone, fights enemies; slower, more health, more damage | larger 🐜 with a red tint or ⚔️ badge |
+| Scout | wanders widely, lays a weak food trail when it finds food; recruits workers | small, fast |
+| Nurse | stays home and speeds up making new ants | stays inside the nest radius |
+- **Seam:** the **pluggable ant-behaviour strategy**, one behaviour per caste. Each ant gets a
+  `caste` and caste stats (speed, health, damage, carrying capacity).
+- **Allocation, an open decision:**
+  - (a) Fixed birth ratios set with sliders.
+  - (b) **Response-threshold task allocation**, a well-known model of how real colonies divide
+    work. Ants switch roles based on stimuli such as alarm level and food shortage. This would
+    be a second behavioural algorithm alongside ACO.
+- **Exam:** the caste ratio converges to the configured value for (a), or shifts toward
+  warriors when enemies appear for (b).
+
+---
+
+## Phase 3: Threats
+
+### 3.1 Health and combat
+- **Change:** ants and other creatures get health. Fights happen on contact, with damage per
+  step and death. Dead ants leave a corpse that decays.
+- **Seam:** a shared `Creature` base (position, heading, health, faction) and a spatial hash for
+  finding nearby creatures.
+- **Exam:** a warrior beats one beetle more than X% of the time, and a worker loses to one.
+
+### 3.2 Enemies (beetles 🪲, spiders 🕷️ and more)
+- **Change:**
+  - Enemies come in from the edges on a timer or at random, at a rate set by a slider.
+  - Beetles go after food piles and eat them.
+  - Spiders hunt lone ants.
+  - Each enemy type has its own behaviour strategy, reusing the creature seam.
+- **Exam:** with enemies on and warriors set to 0, colony food income drops by a measurable
+  amount compared with enemies off.
+
+### 3.3 Alarm pheromone
+- **Change:** an ant that is attacked lays alarm pheromone. Warriors follow it and workers avoid
+  it.
+- **Seam:** **named pheromone channels**, a `Record<TrailKind, PheromoneGrid>`. Each kind gets a
+  colour and an evaporation rate, and the renderer draws every channel.
+- **Exam:** warriors reach an attacked ant faster with alarm pheromone on than with it off.
+
+---
+
+## Phase 4: Environment and weather
+
+### 4.1 Weather system
+- **Change:** a weather state machine with clear, rain 🌧️ and storm ⛈️ states. Transitions are
+  random, with a slider for how often weather changes, plus a manual "make it rain" button.
+  Rain is drawn as particles over the canvas.
+
+### 4.2 Rain effects
+- **Pheromones:** evaporation goes up for the duration (washing out), and diffusion goes up
+  (smearing).
+- **Food:** piles lose units, or drift downhill if terrain has slope (stretch goal).
+- **Colony damage:**
+  - Heavy rain floods the nest and destroys a share of the stored food.
+  - Ants caught outside slow down or drown.
+  - Nests on low ground could flood worse, if terrain height is added.
+- **Behaviour:** ants may shelter in the nest while it rains, using a caste or behaviour hook.
+- **Exam:** a storm wipes out existing trails, and they re-form after the rain stops.
+
+### 4.3 Day/night (optional)
+- **Change:** a cycle that changes activity levels (fewer foragers at night, more predators).
+  Rendered with a darkening overlay.
+
+---
+
+## Phase 5: Advanced algorithms
+
+### 5.1 Classic ACO turning rule
+- **Change:** ants pick a direction with probability proportional to τ^α · η^β, where τ is
+  pheromone strength and η is a heuristic such as being closer to food. α and β are sliders.
+  This is a second steering strategy, switchable in the panel.
+- **Exam:** on the two-route maze, the classic rule and the v1 sensor rule both converge on the
+  shorter path, and the chart lets you compare how fast.
+
+### 5.2 Repellent / "empty" pheromone
+- **Change:** an ant that reaches an empty pile marks the spot with repellent so others stop
+  going there.
+- **Exam:** visits to a depleted pile fall off faster with repellent on.
+
+---
+
+## Phase 6: Multiple colonies
+
+### 6.1 Competing colonies
+- **Change:** 2 to 4 colonies, each with its own colour, pheromone channels and castes. They
+  compete for food, and warriors fight rival ants.
+- **Seam:** everything becomes per-colony (pheromone channels, stats, config defaults). The
+  stats bar and charts show one series per colony.
+- **Exam:** two identical colonies placed symmetrically end up with about equal food over 3
+  seeds, which tests fairness.
+
+---
+
+## Open decisions
+
+1. Castes: fixed ratios (2.2a) or response-threshold allocation (2.2b), or both as options?
+2. How much damage should rain do: cosmetic plus washing out pheromone only, or able to wipe
+   out a colony?
+3. Do enemies use the same pheromone system (beetles following the food trail to raid piles),
+   or simple chase/wander AI?
+4. Terrain height: needed for drifting food and flooding (Phase 4), or keep the world flat?
+5. World size: does it stay at 960×640, or grow and scroll once there are several colonies?
+
+## Seam summary
+
+| Seam | Built with |
+|---|---|
+| Path-integration vector on `Ant` | 1.1 |
+| Screen-to-world input plus World add/remove | 1.2 |
+| Blocked-cell grid | 1.3 |
+| Growing and shrinking ant list, `Colony` object | 2.1 |
+| Behaviour strategy per caste | 2.2 |
+| `Creature` base, health, spatial hash | 3.1 |
+| Named pheromone channels | 3.3 |
+| Weather modifiers on the live config | 4.1 |
+| Per-colony everything | 6.1 |

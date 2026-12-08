@@ -1,0 +1,99 @@
+:host {
+  display: block;
+  width: 300px;
+  flex: none;
+  overflow-y: auto;
+  border-left: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.panel {
+  padding: 8px 14px 20px;
+}
+
+details {
+  border-bottom: 1px solid var(--border);
+  padding: 6px 0 10px;
+}
+
+summary {
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  padding: 6px 0;
+}
+
+.field {
+  margin: 8px 0 12px;
+}
+
+.field-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 0.9rem;
+}
+
+output {
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+
+input[type='range'] {
+  width: 100%;
+  accent-color: var(--accent);
+  margin: 4px 0 0;
+}
+
+.hint {
+  display: block;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.reset-mark {
+  color: var(--text-muted);
+  margin-left: 2px;
+}
+
+.pending {
+  color: var(--warning);
+  font-weight: 900;
+}
+
+.toggle {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 8px 0;
+  cursor: pointer;
+}
+
+.legend {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  vertical-align: middle;
+
+  &.food {
+    background: rgb(255, 150, 60);
+  }
+  &.home {
+    background: rgb(80, 150, 255);
+  }
+}
+
+button.secondary {
+  margin-top: 14px;
+  width: 100%;
+}

@@ -1,0 +1,35 @@
+<header class="top-bar">
+  <h1><span aria-hidden="true">🐜</span> Ant Colony</h1>
+  <div class="actions">
+    <button type="button" class="primary" (click)="simulation.togglePause()">
+      {{ simulation.paused() ? '▶ Play' : '⏸ Pause' }}
+    </button>
+    <button type="button" (click)="simulation.reset()">↻ Reset</button>
+  </div>
+  <dl class="stats" aria-live="off">
+    <div>
+      <dt>🍎 Collected</dt>
+      <dd>{{ simulation.stats().foodStored }}</dd>
+    </div>
+    <div>
+      <dt>Remaining</dt>
+      <dd>{{ simulation.stats().foodRemaining }}</dd>
+    </div>
+    <div>
+      <dt>Carrying</dt>
+      <dd>{{ simulation.stats().antsCarrying }} / {{ simulation.stats().antCount }}</dd>
+    </div>
+    <div>
+      <dt>Step</dt>
+      <dd>{{ simulation.stats().tick }}</dd>
+    </div>
+    <div>
+      <dt>FPS</dt>
+      <dd>{{ simulation.fps() }}</dd>
+    </div>
+  </dl>
+</header>
+<main class="body">
+  <app-sim-canvas />
+  <app-config-panel />
+</main>

@@ -1,0 +1,62 @@
+<aside class="panel" aria-label="Simulation settings">
+  @for (group of groups; track group.name) {
+    <details open>
+      <summary>{{ group.name }}</summary>
+      @for (field of group.fields; track field.key) {
+        <div class="field">
+          <div class="field-head">
+            <label [for]="'cfg-' + field.key" [title]="field.hint">
+              {{ field.label }}
+              @if (field.appliesOnReset) {
+                <span class="reset-mark" title="Applies on Reset" aria-hidden="true">↻</span>
+                <span class="visually-hidden">(applies on reset)</span>
+              }
+            </label>
+            <output aria-live="off" [for]="'cfg-' + field.key">
+              {{ simulation.config()[field.key] | number: digitsByKey.get(field.key) }}
+              @if (simulation.pendingResetKeys().has(field.key)) {
+                <span class="pending" title="Pending — press Reset to apply" aria-hidden="true"
+                  >•</span
+                >
+                <span class="visually-hidden">(pending reset)</span>
+              }
+            </output>
+          </div>
+          <input
+            type="range"
+            [id]="'cfg-' + field.key"
+            [min]="field.min"
+            [max]="field.max"
+            [step]="field.step"
+            [value]="simulation.config()[field.key]"
+            [attr.aria-describedby]="'hint-' + field.key"
+            (input)="onSlide(field, $event)"
+          />
+          <small class="hint" [id]="'hint-' + field.key">{{ field.hint }}</small>
+        </div>
+      }
+    </details>
+  }
+
+  <details open>
+    <summary>Display</summary>
+    @for (toggle of toggles; track toggle.key) {
+      <label class="toggle">
+        <input
+          type="checkbox"
+          [id]="'cfg-' + toggle.key"
+          [checked]="simulation.config()[toggle.key]"
+          (change)="onToggle(toggle.key, $event)"
+        />
+        {{ toggle.label }}
+      </label>
+    }
+    <p class="legend">
+      <span class="swatch food"></span> to food &nbsp; <span class="swatch home"></span> to home
+    </p>
+  </details>
+
+  <button type="button" class="secondary" (click)="simulation.restoreDefaults()">
+    Restore defaults
+  </button>
+</aside>
