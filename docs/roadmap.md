@@ -87,6 +87,18 @@ phase, items can be done in any order. Every item lists:
 - **Exam:** with a low climb cost the colony goes over a thin ridge; with a high cost it goes
   around; across 3 seeds.
 
+### 1.3.3 Obstacles in random worlds (raised 2026-12-08)
+
+- **Depends on:** 1.3.2 (trails round walls) and 1.3.1 (climbable rocks). Before those, walls
+  cut foraging so much that default walls would make every new world feel broken.
+- **Change:** a "Terrain" setting (↻, used by 🎲 New world): None, Scattered rocks (the default),
+  Walls, Maze. The generator keeps the nest and piles clear and never seals a pile off: every
+  pile must be reachable from the nest (a flood fill over open cells).
+- **Tests:** exams that run on the default settings pin Terrain to None, so they keep measuring
+  what they were written for.
+- **Exam:** across 20 seeds for each terrain type, every pile is reachable and the colony
+  delivers food within N steps.
+
 ### 1.4 Presets, save/load and charts
 
 - **Change:**
@@ -265,6 +277,9 @@ phase, items can be done in any order. Every item lists:
 3. Do enemies use the same pheromone system (beetles following the food trail to raid piles),
    or simple chase/wander AI?
 4. Terrain height: needed for drifting food and flooding (Phase 4), or keep the world flat?
+   Hills and valleys (raised 2026-12-08) would come from this: uphill costs more than downhill,
+   rain pools in valleys and floods low nests, and food rolls downhill. Decide when Phase 4 is
+   close; until then the world stays flat, with obstacles (1.3, 1.3.1, 1.3.3).
 5. World size: does it stay at 960×640, or grow and scroll once there are several colonies?
 6. Breeding (2.1): a simple food-to-ant conversion, or a queen with eggs and a brood stage?
 7. Storage (2.3): what happens to food that arrives at a full nest: does it wait, get dropped,
