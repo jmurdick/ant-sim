@@ -4,6 +4,8 @@ export interface Ant {
   /** Heading in radians; 0 points along +x. */
   angle: number;
   carryingFood: boolean;
+  /** True until the colony lets this ant out; an ant inside the nest doesn't move or sense. */
+  inNest: boolean;
   /** Steps since the ant last touched the nest or a food source; drives trail strength. */
   stepsSinceTarget: number;
   /**

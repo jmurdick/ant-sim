@@ -40,6 +40,7 @@ function antFacingEast(overrides: Partial<Ant> = {}): Ant {
     y: ANT_Y,
     angle: 0,
     carryingFood: false,
+    inNest: false,
     stepsSinceTarget: 0,
     nestOffsetX: 0,
     nestOffsetY: 0,

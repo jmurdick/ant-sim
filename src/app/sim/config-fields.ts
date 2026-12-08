@@ -48,6 +48,16 @@ export const NUMERIC_FIELDS: readonly NumericConfigField[] = [
     appliesOnReset: true,
   },
   {
+    key: 'releaseRate',
+    label: 'Release rate',
+    hint: 'Ants leaving the nest per step until all are out',
+    group: 'Colony',
+    min: 0.1,
+    max: 20,
+    step: 0.1,
+    appliesOnReset: false,
+  },
+  {
     key: 'antSpeed',
     label: 'Speed',
     hint: 'Distance an ant moves per step',

@@ -103,6 +103,7 @@ export class WorldRenderer {
     const ctx = this.context;
     const half = ANT_SIZE / 2;
     for (const ant of world.ants) {
+      if (ant.inNest) continue;
       const heading = ant.angle - ANT_SPRITE_HEADING;
       const cos = Math.cos(heading) * this.pixelRatio;
       const sin = Math.sin(heading) * this.pixelRatio;

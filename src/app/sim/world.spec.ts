@@ -72,7 +72,7 @@ describe('World', () => {
     });
     const world = new World(cfg, seededRandom(2));
     const [food] = world.foodSources;
-    Object.assign(world.ants[0], { x: food.x, y: food.y });
+    Object.assign(world.ants[0], { x: food.x, y: food.y, inNest: false });
 
     world.step(cfg);
 

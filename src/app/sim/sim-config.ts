@@ -4,6 +4,7 @@
  */
 export interface SimConfig {
   antCount: number;
+  releaseRate: number;
   antSpeed: number;
   wanderStrength: number;
   sensorAngleDeg: number;
@@ -24,6 +25,7 @@ export interface SimConfig {
 
 export const DEFAULT_CONFIG: Readonly<SimConfig> = {
   antCount: 300,
+  releaseRate: 1,
   antSpeed: 1.4,
   wanderStrength: 0.25,
   sensorAngleDeg: 35,

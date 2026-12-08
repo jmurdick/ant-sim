@@ -40,6 +40,13 @@ phase, items can be done in any order. Every item lists:
   to add and remove entities.
 - **Exam:** a food pile placed by clicking gets found and collected.
 
+### 1.2.1 Ants leave the nest gradually
+- **Change:** ants start inside the nest and leave a few per step, set by a "release rate"
+  slider. Today all of them leave on the same step, so a ring of ants spreads out from the nest
+  at once.
+- **Seam:** a per-ant "inside the nest" state, which 2.1 also needs for ants that rest and eat.
+- **Exam:** at step N, no more than N × rate ants are outside the nest.
+
 ### 1.3 Obstacles / terrain
 - **Change:** a blocked-cell grid, drawn with the wall tool. Ants can't enter blocked cells,
   sensors read zero there, and pheromone doesn't diffuse through walls.
@@ -69,6 +76,13 @@ phase, items can be done in any order. Every item lists:
   - The colony grows or shrinks with how well it forages.
 - **Seam:** an ant list that can grow and shrink during a run (v1's is fixed at reset), and a
   `Colony` object that owns the nest, food store and population.
+- **To consider (raised 2026-12-08):**
+  - **Do ants eat the food?** Yes in this item: ants eat from the store when they get back to the
+    nest, and an ant that can't eat for too long dies. Open: should a forager also eat a little
+    at the pile before carrying the rest home?
+  - **Can ants breed?** Yes, through the nest turning stored food into new ants. Open: a simple
+    food-to-ant conversion, or a queen 👑 that lays eggs and a brood stage (egg → larva → ant)
+    that nurses (2.2) speed up. Losing the queen would end the colony's growth.
 - **Exam:** a colony with no reachable food dies out; one with plenty of food grows.
 
 ### 2.2 Castes (workers, warriors and others)
@@ -87,6 +101,19 @@ phase, items can be done in any order. Every item lists:
     be a second behavioural algorithm alongside ACO.
 - **Exam:** the caste ratio converges to the configured value for (a), or shifts toward
   warriors when enemies appear for (b).
+
+### 2.3 Nest storage and expansion (to consider, raised 2026-12-08)
+- **Storage capacity:** the nest holds at most a set amount of food. When it is full, returning
+  ants wait or drop food outside, where it can spoil. The capacity grows with the nest's size.
+- **Expanding the nest:** some ants become diggers instead of foragers. Digging raises capacity
+  and the population limit over time, and could grow the nest's radius on the canvas.
+- **How ants are diverted:** this fits the 2.2 allocation decision. Under fixed ratios, diggers
+  are another caste. Under response-threshold allocation, ants switch to digging when the store
+  is close to full.
+- **Seam:** `Colony` (2.1) gets capacity and a digging-progress value. The digger behaviour is
+  one more strategy (2.2).
+- **Exam:** with capacity on and no diggers, stored food levels off at capacity. With diggers
+  on, capacity and population keep growing while food is plentiful.
 
 ---
 
@@ -178,6 +205,10 @@ phase, items can be done in any order. Every item lists:
    or simple chase/wander AI?
 4. Terrain height: needed for drifting food and flooding (Phase 4), or keep the world flat?
 5. World size: does it stay at 960×640, or grow and scroll once there are several colonies?
+6. Breeding (2.1): a simple food-to-ant conversion, or a queen with eggs and a brood stage?
+7. Storage (2.3): what happens to food that arrives at a full nest: does it wait, get dropped,
+   or spoil?
+8. Do foragers eat at the pile, or only at the nest?
 
 ## Seam summary
 
@@ -186,7 +217,9 @@ phase, items can be done in any order. Every item lists:
 | Path-integration vector on `Ant` | 1.1 |
 | Screen-to-world input plus World add/remove | 1.2 |
 | Blocked-cell grid | 1.3 |
+| Per-ant "inside the nest" state | 1.2.1 |
 | Growing and shrinking ant list, `Colony` object | 2.1 |
+| Nest capacity and digging progress on `Colony` | 2.3 |
 | Behaviour strategy per caste | 2.2 |
 | `Creature` base, health, spatial hash | 3.1 |
 | Named pheromone channels | 3.3 |

@@ -44,6 +44,10 @@ export class World implements AntSurroundings {
   readonly foodTrail = new PheromoneGrid(WORLD_WIDTH, WORLD_HEIGHT, PHEROMONE_CELL_SIZE);
   readonly homeTrail = new PheromoneGrid(WORLD_WIDTH, WORLD_HEIGHT, PHEROMONE_CELL_SIZE);
   private tick = 0;
+  /** Ants leave in spawn order: ants[0 .. released) are out, the rest still wait inside. */
+  private released = 0;
+  /** Fractional release carried between steps, so a rate of 0.5 lets one ant out every 2 steps. */
+  private releaseCredit = 0;
 
   constructor(
     config: SimConfig,
@@ -111,7 +115,11 @@ export class World implements AntSurroundings {
 
   /** Advances the simulation by one step using the given live config. */
   step(config: SimConfig): void {
-    for (const ant of this.ants) stepAnt(ant, this, config);
+    this.releaseAnts(config.releaseRate);
+    for (const ant of this.ants) {
+      if (ant.inNest) continue;
+      stepAnt(ant, this, config);
+    }
     this.foodTrail.evaporateAndDiffuse(config.evaporation, config.diffusion);
     this.homeTrail.evaporateAndDiffuse(config.evaporation, config.diffusion);
     this.tick++;
@@ -139,12 +147,34 @@ export class World implements AntSurroundings {
     };
   }
 
+  /**
+   * Lets `rate` ants per step out of the nest (fractions carry over) until none are left. Each
+   * leaves from where the nest is now, which may have moved since the ants were spawned.
+   */
+  private releaseAnts(rate: number): void {
+    const waiting = this.ants.length - this.released;
+    // Written as !(rate > 0) so NaN is rejected too; it would poison the credit for good.
+    if (waiting <= 0 || !(rate > 0)) return;
+    this.releaseCredit += rate;
+    const count = Math.min(Math.floor(this.releaseCredit), waiting);
+    this.releaseCredit -= count;
+    for (let i = 0; i < count; i++) {
+      const ant = this.ants[this.released + i];
+      if (!ant.inNest) continue; // already out (e.g. placed by hand); leave it where it is
+      ant.inNest = false;
+      ant.x = this.nest.x;
+      ant.y = this.nest.y;
+    }
+    this.released += count;
+  }
+
   private spawnAnts(count: number): Ant[] {
     return Array.from({ length: count }, () => ({
       x: this.nest.x,
       y: this.nest.y,
       angle: this.random() * Math.PI * 2,
       carryingFood: false,
+      inNest: true,
       stepsSinceTarget: 0,
       nestOffsetX: 0,
       nestOffsetY: 0,
