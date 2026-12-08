@@ -3,6 +3,8 @@ import { NUMERIC_FIELDS, NumericConfigKey, BooleanConfigKey } from './sim/config
 import { RandomSource } from './sim/random';
 import { DEFAULT_CONFIG, SimConfig } from './sim/sim-config';
 import { World, WorldStats } from './sim/world';
+import { WorldLayout } from './sim/world-layout';
+import { EditTool } from './edit-tool';
 
 /** Random source for new worlds; tests override it with a seeded generator. */
 export const RANDOM_SOURCE = new InjectionToken<RandomSource>('RANDOM_SOURCE', {
@@ -23,6 +25,11 @@ export class Simulation {
   readonly config = signal<SimConfig>({ ...DEFAULT_CONFIG });
   readonly paused = signal(false);
   readonly fps = signal(0);
+  private readonly toolSignal = signal<EditTool>('watch');
+  readonly tool = this.toolSignal.asReadonly();
+  /** Set by the first canvas edit; Reset then rebuilds this layout instead of a random one. */
+  private readonly customLayout = signal<WorldLayout | null>(null);
+  readonly hasCustomLayout = computed(() => this.customLayout() !== null);
   /** Config the current world was built from; used to flag reset-only changes as pending. */
   private readonly builtFrom = signal<SimConfig>({ ...DEFAULT_CONFIG });
   private currentWorld = new World(this.config(), this.random);
@@ -68,17 +75,54 @@ export class Simulation {
     this.paused.update((p) => !p);
   }
 
-  /** Rebuilds the world from the current config, keeping the paused state. */
+  /**
+   * Applies the current tool at a world position. Returns whether the world changed; a change
+   * makes the layout custom, so Reset keeps it.
+   */
+  applyTool(x: number, y: number): boolean {
+    const changed = this.editWorld(x, y);
+    if (changed) {
+      this.customLayout.set(this.currentWorld.layout());
+      this.statsSignal.set(this.currentWorld.stats());
+    }
+    return changed;
+  }
+
+  setTool(tool: EditTool): void {
+    this.toolSignal.set(tool);
+  }
+
+  /** Rebuilds the world from the current config (and custom layout, if any), keeping paused. */
   reset(): void {
     const config = this.config();
-    this.currentWorld = new World(config, this.random);
+    this.currentWorld = new World(config, this.random, this.customLayout() ?? undefined);
     this.builtFrom.set({ ...config });
     this.statsSignal.set(this.currentWorld.stats());
   }
 
+  /** Drops any custom layout and builds a new random world. */
+  newRandomWorld(): void {
+    this.customLayout.set(null);
+    this.reset();
+  }
+
   restoreDefaults(): void {
     this.config.set({ ...DEFAULT_CONFIG });
-    this.reset();
+    this.newRandomWorld();
+  }
+
+  private editWorld(x: number, y: number): boolean {
+    const world = this.currentWorld;
+    switch (this.tool()) {
+      case 'food':
+        return world.addFood(x, y, this.config().foodPerSource);
+      case 'nest':
+        return world.moveNest(x, y);
+      case 'erase':
+        return world.removeFoodAt(x, y);
+      case 'watch':
+        return false;
+    }
   }
 
   /** Called once per animation frame. Advances the world unless paused and throttles stats. */

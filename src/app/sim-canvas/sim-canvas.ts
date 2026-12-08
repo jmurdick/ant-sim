@@ -10,6 +10,7 @@ import {
 import { Simulation } from '../simulation';
 import { WORLD_HEIGHT, WORLD_WIDTH } from '../sim/world';
 import { WorldRenderer } from '../sim/world-renderer';
+import { toWorldPoint } from './canvas-point';
 
 /** Hosts the canvas and runs the requestAnimationFrame loop for the Simulation. */
 @Component({
@@ -29,6 +30,13 @@ export class SimCanvas {
   constructor() {
     afterNextRender(() => this.start());
     inject(DestroyRef).onDestroy(() => cancelAnimationFrame(this.frameHandle));
+  }
+
+  protected onPointerDown(event: PointerEvent): void {
+    if (event.button !== 0) return;
+    const box = this.canvas().nativeElement.getBoundingClientRect();
+    const point = toWorldPoint(event, box, { width: WORLD_WIDTH, height: WORLD_HEIGHT });
+    if (point) this.simulation.applyTool(point.x, point.y);
   }
 
   private start(): void {

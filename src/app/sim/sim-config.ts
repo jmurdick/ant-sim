@@ -19,7 +19,7 @@ export interface SimConfig {
   stepsPerFrame: number;
   showFoodTrail: boolean;
   showHomeTrail: boolean;
-  spaceTogglesPause: boolean;
+  keyboardShortcuts: boolean;
 }
 
 export const DEFAULT_CONFIG: Readonly<SimConfig> = {
@@ -39,5 +39,5 @@ export const DEFAULT_CONFIG: Readonly<SimConfig> = {
   stepsPerFrame: 2,
   showFoodTrail: true,
   showHomeTrail: true,
-  spaceTogglesPause: true,
+  keyboardShortcuts: true,
 };

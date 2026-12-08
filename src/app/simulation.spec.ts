@@ -94,4 +94,48 @@ describe('Simulation', () => {
 
     expect(simulation.config()).toEqual(DEFAULT_CONFIG);
   });
+
+  it('applyTool_watchTool_leavesLayoutRandom', () => {
+    simulation.setTool('watch');
+
+    simulation.applyTool(200, 150);
+
+    expect(simulation.hasCustomLayout()).toBe(false);
+  });
+
+  it('applyTool_rejectedEdit_leavesLayoutRandom', () => {
+    simulation.setTool('erase');
+
+    simulation.applyTool(simulation.world.nest.x, simulation.world.nest.y);
+
+    expect(simulation.hasCustomLayout()).toBe(false);
+  });
+
+  it('applyTool_foodToolOnOpenGround_addsPileAndMakesLayoutCustom', () => {
+    const piles = simulation.world.foodSources.length;
+    simulation.setTool('food');
+
+    simulation.applyTool(200, 150);
+
+    expect(simulation.world.foodSources).toHaveLength(piles + 1);
+    expect(simulation.hasCustomLayout()).toBe(true);
+  });
+
+  it('reset_afterEdit_keepsEditedLayout', () => {
+    simulation.setTool('nest');
+    simulation.applyTool(300, 200);
+
+    simulation.reset();
+
+    expect({ x: simulation.world.nest.x, y: simulation.world.nest.y }).toEqual({ x: 300, y: 200 });
+  });
+
+  it('newRandomWorld_afterEdit_dropsCustomLayout', () => {
+    simulation.setTool('nest');
+    simulation.applyTool(300, 200);
+
+    simulation.newRandomWorld();
+
+    expect(simulation.hasCustomLayout()).toBe(false);
+  });
 });

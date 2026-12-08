@@ -150,7 +150,7 @@ export const NUMERIC_FIELDS: readonly NumericConfigField[] = [
   {
     key: 'foodSourceCount',
     label: 'Food sources',
-    hint: 'Number of food piles',
+    hint: 'Number of piles in a random world (🎲 New world)',
     group: 'Food',
     min: 1,
     max: 10,
@@ -182,5 +182,5 @@ export const NUMERIC_FIELDS: readonly NumericConfigField[] = [
 export const BOOLEAN_FIELDS: readonly BooleanConfigField[] = [
   { key: 'showFoodTrail', label: 'Show food trail' },
   { key: 'showHomeTrail', label: 'Show home trail' },
-  { key: 'spaceTogglesPause', label: 'Space key pauses' },
+  { key: 'keyboardShortcuts', label: 'Keyboard shortcuts' },
 ];

@@ -5,6 +5,7 @@ import { Nest } from './nest';
 import { PheromoneGrid } from './pheromone-grid';
 import { RandomSource } from './random';
 import { SimConfig } from './sim-config';
+import { WorldLayout } from './world-layout';
 
 export const WORLD_WIDTH = 960;
 export const WORLD_HEIGHT = 640;
@@ -12,6 +13,13 @@ export const PHEROMONE_CELL_SIZE = 4;
 export const NEST_RADIUS = 18;
 export const FOOD_RADIUS = 16;
 const EDGE_MARGIN = 40;
+/**
+ * Upper bound on food piles, so clicking cannot grow per-step work without limit. Deliberately
+ * above the random-world slider's max (10) so hand-built layouts have room.
+ */
+export const MAX_FOOD_SOURCES = 20;
+/** Extra reach around a pile's radius when erasing, so small piles are easy to hit. */
+const ERASE_SLOP = 8;
 const PLACEMENT_ATTEMPTS = 200;
 
 export interface WorldStats {
@@ -22,13 +30,17 @@ export interface WorldStats {
   readonly antCount: number;
 }
 
-/** The whole simulation state. Structural config (ant count, food) is read once, at construction. */
+/**
+ * The whole simulation state. Structural config (ant count, food) is read once, at construction.
+ * With a layout, the nest and piles go where it says (piles refilled to foodPerSource);
+ * without one, they are placed at random.
+ */
 export class World implements AntSurroundings {
   readonly width = WORLD_WIDTH;
   readonly height = WORLD_HEIGHT;
   readonly nest: Nest;
   readonly ants: Ant[];
-  readonly foodSources: FoodSource[];
+  readonly foodSources: FoodSource[] = [];
   readonly foodTrail = new PheromoneGrid(WORLD_WIDTH, WORLD_HEIGHT, PHEROMONE_CELL_SIZE);
   readonly homeTrail = new PheromoneGrid(WORLD_WIDTH, WORLD_HEIGHT, PHEROMONE_CELL_SIZE);
   private tick = 0;
@@ -36,13 +48,65 @@ export class World implements AntSurroundings {
   constructor(
     config: SimConfig,
     readonly random: RandomSource = Math.random,
+    layout?: WorldLayout,
   ) {
     this.nest = { x: this.width / 2, y: this.height / 2, radius: NEST_RADIUS, foodStored: 0 };
+    if (layout) this.moveNest(layout.nest.x, layout.nest.y);
     this.ants = this.spawnAnts(toCount(config.antCount));
-    this.foodSources = this.placeFood(
-      toCount(config.foodSourceCount),
-      toCount(config.foodPerSource),
+    const amount = toCount(config.foodPerSource);
+    if (layout) {
+      // Re-validate every pile through addFood: layouts may come from saved presets later.
+      for (const at of layout.food) this.addFood(at.x, at.y, amount);
+    } else {
+      this.foodSources.push(...this.placeFood(toCount(config.foodSourceCount), amount));
+    }
+  }
+
+  /** Adds a pile centred at (x, y). Returns false if it is outside, on the nest, or over the cap. */
+  addFood(x: number, y: number, amount: number): boolean {
+    if (!this.contains(x, y) || this.foodSources.length >= MAX_FOOD_SOURCES) return false;
+    if (Math.hypot(x - this.nest.x, y - this.nest.y) < NEST_RADIUS + FOOD_RADIUS) return false;
+    this.foodSources.push(createFood(x, y, toCount(amount)));
+    return true;
+  }
+
+  /** Removes the pile under (x, y), if any. Returns whether one was removed. */
+  removeFoodAt(x: number, y: number): boolean {
+    const index = this.foodSources.findIndex(
+      (food) => Math.hypot(x - food.x, y - food.y) <= food.radius + ERASE_SLOP,
     );
+    if (index < 0) return false;
+    this.foodSources.splice(index, 1);
+    return true;
+  }
+
+  /**
+   * Moves the nest to (x, y), kept inside the world margin. Returns false if (x, y) is outside
+   * or the nest would overlap a food pile.
+   */
+  moveNest(x: number, y: number): boolean {
+    if (!this.contains(x, y)) return false;
+    const nx = clamp(x, NEST_RADIUS, this.width - NEST_RADIUS);
+    const ny = clamp(y, NEST_RADIUS, this.height - NEST_RADIUS);
+    const overlapsFood = this.foodSources.some(
+      (food) => Math.hypot(nx - food.x, ny - food.y) < NEST_RADIUS + food.radius,
+    );
+    if (overlapsFood) return false;
+    this.nest.x = nx;
+    this.nest.y = ny;
+    return true;
+  }
+
+  /** The current nest and pile positions, for rebuilding this world on Reset. */
+  layout(): WorldLayout {
+    return {
+      nest: { x: this.nest.x, y: this.nest.y },
+      food: this.foodSources.map((food) => ({ x: food.x, y: food.y })),
+    };
+  }
+
+  private contains(x: number, y: number): boolean {
+    return x >= 0 && y >= 0 && x <= this.width && y <= this.height;
   }
 
   /** Advances the simulation by one step using the given live config. */
@@ -106,7 +170,7 @@ export class World implements AntSurroundings {
         if (farFromNest && farFromOthers) break;
         candidate = this.randomFoodPosition();
       }
-      sources.push({ ...candidate, radius: FOOD_RADIUS, initialAmount: amount, amount });
+      sources.push(createFood(candidate.x, candidate.y, amount));
     }
     return sources;
   }
@@ -121,4 +185,12 @@ export class World implements AntSurroundings {
 
 function toCount(value: number): number {
   return Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0;
+}
+
+function createFood(x: number, y: number, amount: number): FoodSource {
+  return { x, y, radius: FOOD_RADIUS, initialAmount: amount, amount };
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
 }

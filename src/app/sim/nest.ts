@@ -1,6 +1,7 @@
 export interface Nest {
-  readonly x: number;
-  readonly y: number;
+  /** Movable with the nest tool. */
+  x: number;
+  y: number;
   readonly radius: number;
   foodStored: number;
 }

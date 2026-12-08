@@ -4,8 +4,32 @@
     <button type="button" class="primary" (click)="simulation.togglePause()">
       {{ simulation.paused() ? '▶ Play' : '⏸ Pause' }}
     </button>
-    <button type="button" (click)="simulation.reset()">↻ Reset</button>
+    <button
+      type="button"
+      (click)="simulation.reset()"
+      [title]="simulation.hasCustomLayout() ? 'Reset (keeps your layout)' : 'Reset'"
+    >
+      ↻ Reset
+    </button>
+    <button type="button" (click)="simulation.newRandomWorld()" title="New random world">
+      🎲 New world
+    </button>
   </div>
+  <fieldset class="tools">
+    <legend class="visually-hidden">Canvas tool</legend>
+    @for (option of tools; track option.tool) {
+      <label class="tool" [title]="option.label + ' (' + option.key + ')'">
+        <input
+          type="radio"
+          name="canvas-tool"
+          [value]="option.tool"
+          [checked]="simulation.tool() === option.tool"
+          (change)="simulation.setTool(option.tool)"
+        />
+        <span aria-hidden="true">{{ option.icon }}</span> {{ option.label }}
+      </label>
+    }
+  </fieldset>
   <dl class="stats" aria-live="off">
     <div>
       <dt>🍎 Collected</dt>

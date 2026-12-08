@@ -10,6 +10,8 @@
       ' food collected'
     "
     [style.aspect-ratio]="worldWidth + ' / ' + worldHeight"
+    [class.editing]="simulation.tool() !== 'watch'"
+    (pointerdown)="onPointerDown($event)"
   ></canvas>
 
   @if (unsupported()) {

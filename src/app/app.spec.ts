@@ -49,10 +49,85 @@ describe('App shortcut setting', () => {
     await TestBed.configureTestingModule({ imports: [App] }).compileComponents();
     TestBed.createComponent(App);
     const simulation = TestBed.inject(Simulation);
-    simulation.setFlag('spaceTogglesPause', false);
+    simulation.setFlag('keyboardShortcuts', false);
 
     document.body.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', bubbles: true }));
 
     expect(simulation.paused()).toBe(false);
+  });
+});
+
+describe('App canvas tools', () => {
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({ imports: [App] }).compileComponents();
+  });
+
+  it.each([
+    ['1', 'watch'],
+    ['2', 'food'],
+    ['3', 'nest'],
+    ['4', 'erase'],
+  ])('numberKey%s_onPage_selects%sTool', async (key, tool) => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    TestBed.inject(Simulation).setTool(key === '1' ? 'erase' : 'watch');
+
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+
+    expect(TestBed.inject(Simulation).tool()).toBe(tool);
+  });
+
+  it('numberKey_onFocusedToolbarButton_selectsTool', async () => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const pauseButton = (fixture.nativeElement as HTMLElement).querySelector('button')!;
+
+    pauseButton.dispatchEvent(new KeyboardEvent('keydown', { key: '2', bubbles: true }));
+
+    expect(TestBed.inject(Simulation).tool()).toBe('food');
+  });
+
+  it('numberKey_insideTextField_keepsCurrentTool', async () => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const textField = document.createElement('input');
+    (fixture.nativeElement as HTMLElement).appendChild(textField);
+
+    textField.dispatchEvent(new KeyboardEvent('keydown', { key: '2', bubbles: true }));
+
+    expect(TestBed.inject(Simulation).tool()).toBe('watch');
+  });
+
+  it('numberKey_shortcutsOff_keepsCurrentTool', async () => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    TestBed.inject(Simulation).setFlag('keyboardShortcuts', false);
+
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '2', bubbles: true }));
+
+    expect(TestBed.inject(Simulation).tool()).toBe('watch');
+  });
+
+  it('numberKey_withCtrlHeld_keepsCurrentTool', async () => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+
+    document.body.dispatchEvent(
+      new KeyboardEvent('keydown', { key: '2', ctrlKey: true, bubbles: true }),
+    );
+
+    expect(TestBed.inject(Simulation).tool()).toBe('watch');
+  });
+
+  it('toolRadio_nestChosen_selectsNestTool', async () => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const radio = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      'input[name=canvas-tool][value=nest]',
+    )!;
+
+    radio.click();
+
+    expect(TestBed.inject(Simulation).tool()).toBe('nest');
   });
 });
