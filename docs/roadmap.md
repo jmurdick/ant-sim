@@ -1,10 +1,11 @@
 # Ant Simulation Roadmap
 
-Status: draft, 2026-12-08. v1 is built (one colony, wandering, food/home pheromone trails, food
-sources, config panel, reset). See the README for how v1 works.
+Status: updated 2026-12-08. Built and committed: v1 (one colony, wandering, food/home pheromone
+trails, food sources, config panel, reset) and Phase 1 items 1.1, 1.2, 1.2.1 and 1.3, each
+marked **Done** below with its commit. See the README for how the sim works.
 
-The phases are ordered by dependency, so each phase builds on the ones before it. Within a
-phase, items can be done in any order. Every item lists:
+The phases are ordered by dependency, so each phase builds on the ones before it. Within Phase 1
+the items are listed in build order. Every item lists:
 
 - what changes in the sim
 - the code seam it needs
@@ -21,58 +22,82 @@ phase, items can be done in any order. Every item lists:
   reset.
 - **Keep performance in budget:** at least 300 ants plus new entities within about 8 ms per step
   on this machine. Add a spatial hash once entities need to find each other (combat, enemies).
+- **Exams have real numbers before work starts.** A placeholder (N steps, X share) is replaced
+  by a number measured on the current build before the item is built, so the exam can fail.
+- **Keep `ng test` fast.** Unit tests run on every `ng test`. Exams (multi-seed runs of
+  thousands of steps) live in `*.exam.spec.ts` files and run with `npm run exams`, and before
+  every commit. To set up with 1.4; until then exams run with the unit tests (~30 s).
 
 ---
 
 ## Phase 1: Navigation and world editing
 
-### 1.1 Path integration (ants remember the way home)
+### 1.1 Path integration (ants remember the way home) — **Done** (0169d0f)
 
 - **Change:** each ant keeps a running vector back to the nest. A loaded ant with no home scent
   heads along that vector instead of wandering. A small per-step error, controlled by a slider,
   makes the vector less reliable over distance.
 - **Fixes:** the v1 gap where loaded ants get lost once the home trail evaporates.
 - **Exam:** a world where all trails are cleared mid-run delivers every carried unit within N
-  steps. Today this fails.
+  steps.
 
-### 1.2 Interactive canvas editing
+### 1.2 Interactive canvas editing — **Done** (6a906e5)
 
-- **Change:** a tool picker in the top bar, with tools for food 🍎, nest 🏠, wall 🧱 and eraser.
-  Click or drag on the canvas to place or remove things.
+- **Change:** a tool picker in the top bar, with tools for watch, food 🍎, nest 🏠 and eraser.
+  Click on the canvas to place or remove things; Reset keeps the edited world, and 🎲 New world
+  makes a fresh random one. Spec: `docs/design/canvas-editing.md`.
 - **Seam:** map screen coordinates to world coordinates in `SimCanvas`, and add `World` methods
   to add and remove entities.
 - **Exam:** a food pile placed by clicking gets found and collected.
 
-### 1.2.1 Ants leave the nest gradually
+### 1.2.1 Ants leave the nest gradually — **Done** (3b0244e)
 
 - **Change:** ants start inside the nest and leave a few per step, set by a "release rate"
-  slider. Today all of them leave on the same step, so a ring of ants spreads out from the nest
-  at once.
+  slider, instead of all leaving on the first step.
 - **Seam:** a per-ant "inside the nest" state, which 2.1 also needs for ants that rest and eat.
 - **Exam:** at step N, no more than N × rate ants are outside the nest.
 
-### 1.3 Obstacles / terrain
+### 1.3 Walls and wall following — **Done** (88f71f8)
 
-- **Change:** a blocked-cell grid, drawn with the wall tool. Ants can't enter blocked cells,
-  sensors read zero there, and pheromone doesn't diffuse through walls.
-- **Shows:** ACO finding the shortest path around a barrier, the classic two-bridge experiment.
-- **Exam:** in a two-route maze, most traffic ends up on the shorter route by step N, checked
-  across 3 random seeds.
+- **Change:**
+  - A blocked-cell grid, painted with the wall tool 🧱 (key 4; drag to paint, Erase rubs out).
+  - Ants can't walk into walls, sensors read zero in them, food and the nest can't be seen
+    through them, and pheromone doesn't diffuse through them.
+  - Loaded ants heading home by path integration follow a wall's face round its end, keeping
+    one side for the trip, instead of pressing into the wall.
+- **Shows:** ACO finding the shorter of two routes round a barrier (the two-bridge experiment).
+- **Exams:** no ant ever enters a wall (3 seeds); on the two-bridge maze the short route carries
+  most traffic (measured 62–75%, threshold 55%, 3 seeds); 40 loaded ants stranded behind a long
+  wall all get home within 4,000 steps (was 0 of 40 before wall following, 3 seeds).
+- **Known gap:** the food trail still runs straight from the pile into the wall (1.4).
 
-### 1.3.2 Trails that bend round walls (raised 2026-12-08)
+### 1.4 Trails that bend round walls (was 1.3.2)
 
-- **Today:** loaded ants walk round a wall (wall following, added with 1.3), but the food trail
-  they leave runs straight from the pile into the wall, so new foragers pile up at the wall and
-  have to find the way round themselves.
+- **Today:** loaded ants walk round a wall, but the food trail they leave runs straight from the
+  pile into the wall, so new foragers pile up at the wall and have to find the way round
+  themselves. Measured in the browser with a near-full-height wall between nest and two piles:
+  134 units delivered by step 10,000.
 - **Change:** while an ant is wall-following, its deposits keep marking the path it actually
   walks (round the end), and the dead-end stretch into the wall fades because it is no longer
   reinforced. Options to compare: keep freshness from resetting during a detour, lay a stronger
   trail on the detour, or have searching ants that hit a wall start wall following too.
-- **Exam:** with a long wall between the nest and a pile, the share of food-trail strength on
-  the route round the wall's end (against the stretch ending at the wall) rises above X by step
-  N, and deliveries per 1000 steps at least double compared with 1.3, across 3 seeds.
+- **Exam:** with a long wall between the nest and a pile, more of the food-trail strength near
+  the wall lies on the route round its end than on the stretch ending at the wall by step N, and
+  deliveries by step 10,000 at least double compared with 1.3, across 3 seeds.
 
-### 1.3.1 Climbable obstacles (walls phase 2, raised 2026-12-08)
+### 1.5 Presets, save/load and charts (was 1.4)
+
+- **Today:** Reset keeps an edited world, but only in memory: reloading the page loses it.
+- **Change:**
+  - Named presets stored in localStorage: config plus world layout (walls, food, nest).
+  - Export and import presets as JSON.
+  - A small chart of food collected and ants alive over time.
+- **Why now:** the remaining Phase 1 items compare runs (detours, climb costs, pile sizes,
+  generated terrain), which needs saved setups and graphs. Later phases need it for tuning.
+- **Exam:** save, reload the page and load the preset again; the world matches the original
+  exactly.
+
+### 1.6 Climbable obstacles (was 1.3.1)
 
 - **Change:** real ants climb over obstacles; it just costs them. Obstacles get a climb cost
   instead of being solid: ants crossing one move slower (and, with 2.1, spend more energy), so a
@@ -81,48 +106,39 @@ phase, items can be done in any order. Every item lists:
   or a cost slider for the brush.
 - **Behaviour:** today's ants only follow scent, so the colony "chooses" the cheaper route the
   ACO way: the faster route gets more round trips and so a stronger trail. 5.1's τ^α · η^β rule
-  can add the cost directly as a heuristic η (cheaper next cell = more likely).
+  can later add the cost directly as a heuristic η (cheaper next cell = more likely).
 - **Seam:** `ObstacleGrid` (1.3) stores a cost per cell instead of a yes/no, and movement scales
-  speed by it.
+  speed by it. Wall following applies only to impassable cells.
 - **Exam:** with a low climb cost the colony goes over a thin ridge; with a high cost it goes
   around; across 3 seeds.
 
-### 1.3.3 Obstacles in random worlds (raised 2026-12-08)
-
-- **Depends on:** 1.3.2 (trails round walls) and 1.3.1 (climbable rocks). Before those, walls
-  cut foraging so much that default walls would make every new world feel broken.
-- **Change:** a "Terrain" setting (↻, used by 🎲 New world): None, Scattered rocks (the default),
-  Walls, Maze. The generator keeps the nest and piles clear and never seals a pile off: every
-  pile must be reachable from the nest (a flood fill over open cells).
-- **Tests:** exams that run on the default settings pin Terrain to None, so they keep measuring
-  what they were written for.
-- **Exam:** across 20 seeds for each terrain type, every pile is reachable and the colony
-  delivers food within N steps.
-
-### 1.4 Presets, save/load and charts
-
-- **Change:**
-  - Named presets stored in localStorage: config plus world layout (walls, food, nest).
-  - Export and import presets as JSON.
-  - A small chart of food collected and ants alive over time.
-- **Why this early:** every later phase needs tuning, and comparing runs needs saved setups and
-  graphs.
-- **Exam:** save, reload the page and load the preset again; the world matches the original
-  exactly.
-
-### 1.5 Food piles of different sizes (raised 2026-12-08)
+### 1.7 Food piles of different sizes (was 1.5)
 
 - **Change:**
   - Piles in a random world get different amounts, between a min and max set with sliders (or
     the "Food per source" value with a spread).
   - A pile's drawn size and pickup radius grow with its amount and shrink as it is eaten.
   - The Food tool can place a small, medium or large pile.
-- **Shows:** whether the colony favours the richer pile when two are the same distance away (with
-  5.1's heuristic, or by more ants laying a stronger trail to it).
+- **Shows:** whether the colony favours the richer pile when two are the same distance away (by
+  more ants laying a stronger trail to it, or later with 5.1's heuristic).
 - **Seam:** `FoodSource` radius becomes derived from `amount`; `WorldLayout` stores each pile's
-  size so Reset and presets (1.4) rebuild it.
+  size so Reset and presets (1.5) rebuild it.
 - **Exam:** in a world with one large and one small pile at the same distance, the large pile's
   trail carries more traffic by step N, across 3 seeds.
+
+### 1.8 Obstacles in random worlds (was 1.3.3)
+
+- **Depends on:** 1.4 (trails round walls) and 1.6 (climbable rocks). Before those, walls cut
+  foraging so much that default walls would make every new world feel broken. 1.5 lets a good
+  generated world be saved.
+- **Change:** a "Terrain" setting (↻, used by 🎲 New world): None, Scattered rocks (the default),
+  Walls, Maze. The generator keeps the nest and piles clear and never seals a pile off: every
+  pile must be reachable from the nest (a flood fill over open cells).
+- **Tests:** exams that run on the default settings pin Terrain to None, so they keep measuring
+  what they were written for.
+- **Decide first:** open decision 5 (world size), since a maze in 960×640 is small.
+- **Exam:** across 20 seeds for each terrain type, every pile is reachable and the colony
+  delivers food within N steps.
 
 ---
 
@@ -279,7 +295,7 @@ phase, items can be done in any order. Every item lists:
 4. Terrain height: needed for drifting food and flooding (Phase 4), or keep the world flat?
    Hills and valleys (raised 2026-12-08) would come from this: uphill costs more than downhill,
    rain pools in valleys and floods low nests, and food rolls downhill. Decide when Phase 4 is
-   close; until then the world stays flat, with obstacles (1.3, 1.3.1, 1.3.3).
+   close; until then the world stays flat, with obstacles (1.3, 1.6, 1.8).
 5. World size: does it stay at 960×640, or grow and scroll once there are several colonies?
 6. Breeding (2.1): a simple food-to-ant conversion, or a queen with eggs and a brood stage?
 7. Storage (2.3): what happens to food that arrives at a full nest: does it wait, get dropped,
@@ -288,16 +304,22 @@ phase, items can be done in any order. Every item lists:
 
 ## Seam summary
 
-| Seam                                            | Built with |
-| ----------------------------------------------- | ---------- |
-| Path-integration vector on `Ant`                | 1.1        |
-| Screen-to-world input plus World add/remove     | 1.2        |
-| Blocked-cell grid                               | 1.3        |
-| Per-ant "inside the nest" state                 | 1.2.1      |
-| Growing and shrinking ant list, `Colony` object | 2.1        |
-| Nest capacity and digging progress on `Colony`  | 2.3        |
-| Behaviour strategy per caste                    | 2.2        |
-| `Creature` base, health, spatial hash           | 3.1        |
-| Named pheromone channels                        | 3.3        |
-| Weather modifiers on the live config            | 4.1        |
-| Per-colony everything                           | 6.1        |
+| Seam                                              | Built with   |
+| ------------------------------------------------- | ------------ |
+| Path-integration vector on `Ant`                  | 1.1 (done)   |
+| Screen-to-world input plus World add/remove       | 1.2 (done)   |
+| Per-ant "inside the nest" state                   | 1.2.1 (done) |
+| Blocked-cell grid (`ObstacleGrid`), tool handlers | 1.3 (done)   |
+| Wall following (`Ant.wallSide`)                   | 1.3 (done)   |
+| Trail laying during a detour                      | 1.4          |
+| Saved presets (config plus layout)                | 1.5          |
+| Climb cost per cell                               | 1.6          |
+| Pile size in `FoodSource` and `WorldLayout`       | 1.7          |
+| Terrain generator with a reachability check       | 1.8          |
+| Growing and shrinking ant list, `Colony` object   | 2.1          |
+| Behaviour strategy per caste                      | 2.2          |
+| Nest capacity and digging progress on `Colony`    | 2.3          |
+| `Creature` base, health, spatial hash             | 3.1          |
+| Named pheromone channels                          | 3.3          |
+| Weather modifiers on the live config              | 4.1          |
+| Per-colony everything                             | 6.1          |
