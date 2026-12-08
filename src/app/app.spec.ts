@@ -66,7 +66,8 @@ describe('App canvas tools', () => {
     ['1', 'watch'],
     ['2', 'food'],
     ['3', 'nest'],
-    ['4', 'erase'],
+    ['4', 'wall'],
+    ['5', 'erase'],
   ])('numberKey%s_onPage_selects%sTool', async (key, tool) => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();

@@ -108,6 +108,7 @@ describe('World editing', () => {
         { x: 700, y: 500 },
         { x: -50, y: 10 },
       ],
+      walls: [],
     };
 
     const world = new World(EMPTY, seededRandom(3), layout);

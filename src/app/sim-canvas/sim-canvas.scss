@@ -25,6 +25,8 @@ canvas {
 
   &.editing {
     cursor: crosshair;
+    // Lets a touch drag paint walls instead of scrolling the page.
+    touch-action: none;
   }
 }
 

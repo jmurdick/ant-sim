@@ -1,3 +1,5 @@
+import { WallSide } from './wall-side';
+
 export interface Ant {
   x: number;
   y: number;
@@ -14,4 +16,9 @@ export interface Ant {
    */
   nestOffsetX: number;
   nestOffsetY: number;
+  /**
+   * Its wall-following side for this trip: chosen when a wall first blocks its way home, kept
+   * until it reaches food or the nest (so it doesn't turn back at a wall's end), then reset.
+   */
+  wallSide: WallSide;
 }

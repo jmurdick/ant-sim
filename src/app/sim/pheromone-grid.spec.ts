@@ -49,6 +49,36 @@ describe('PheromoneGrid', () => {
   });
 });
 
+describe('PheromoneGrid walls', () => {
+  // A 3×1 strip of 4-unit cells: [left][wall][right].
+  const strip = () => new PheromoneGrid(12, 4, 4);
+  const middleWall = Uint8Array.of(0, 1, 0);
+
+  it('evaporateAndDiffuse_wallBetween_nothingCrossesIt', () => {
+    const grid = strip();
+    grid.deposit(2, 2, 10);
+
+    for (let i = 0; i < 20; i++) grid.evaporateAndDiffuse(0, 0.5, middleWall);
+
+    expect({ left: grid.sample(2, 2), wall: grid.sample(6, 2), right: grid.sample(10, 2) }).toEqual(
+      { left: 10, wall: 0, right: 0 },
+    );
+  });
+
+  it('evaporateAndDiffuse_wallPaintedOverTrail_clearsThatCell', () => {
+    const grid = strip();
+    grid.deposit(6, 2, 10);
+
+    grid.evaporateAndDiffuse(0, 0, middleWall);
+
+    expect(grid.sample(6, 2)).toBe(0);
+  });
+
+  it('evaporateAndDiffuse_wallsOfWrongSize_throws', () => {
+    expect(() => strip().evaporateAndDiffuse(0, 0, new Uint8Array(2))).toThrow(RangeError);
+  });
+});
+
 describe('PheromoneGrid floor', () => {
   it('evaporateAndDiffuse_valueDecaysBelowFloor_becomesExactlyZero', () => {
     const grid = new PheromoneGrid(8, 8, 4);

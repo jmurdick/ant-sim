@@ -52,30 +52,49 @@ export class PheromoneGrid {
    * One step of decay and spreading. Diffusion blends each cell with the mean of its four
    * neighbours (edges reflect, so diffusion alone conserves the total); evaporation then
    * removes a fixed fraction, and cells that fall below MIN_PHEROMONE are cleared.
+   *
+   * `walls` (1 = wall, same cell layout as this grid) act like the world edge: nothing spreads
+   * into or out of them, and a wall cell is always empty.
    */
-  evaporateAndDiffuse(evaporation: number, diffusion: number): void {
+  evaporateAndDiffuse(evaporation: number, diffusion: number, walls?: Readonly<Uint8Array>): void {
+    if (walls && walls.length !== this.values.length) {
+      throw new RangeError('walls must have one entry per pheromone cell');
+    }
     const keep = 1 - clamp01(evaporation);
     const blend = clamp01(diffusion);
     const { cols, rows, values, scratch } = this;
     for (let row = 0; row < rows; row++) {
-      const up = row > 0 ? row - 1 : row;
-      const down = row < rows - 1 ? row + 1 : row;
       for (let col = 0; col < cols; col++) {
-        const left = col > 0 ? col - 1 : col;
-        const right = col < cols - 1 ? col + 1 : col;
-        const here = values[row * cols + col];
+        const index = row * cols + col;
+        if (walls?.[index]) {
+          scratch[index] = 0;
+          continue;
+        }
+        const here = values[index];
         const neighbourMean =
-          (values[up * cols + col] +
-            values[down * cols + col] +
-            values[row * cols + left] +
-            values[row * cols + right]) /
+          (this.neighbour(index, row > 0, -cols, here, walls) +
+            this.neighbour(index, row < rows - 1, cols, here, walls) +
+            this.neighbour(index, col > 0, -1, here, walls) +
+            this.neighbour(index, col < cols - 1, 1, here, walls)) /
           4;
         const next = (here + blend * (neighbourMean - here)) * keep;
-        scratch[row * cols + col] = next < MIN_PHEROMONE ? 0 : next;
+        scratch[index] = next < MIN_PHEROMONE ? 0 : next;
       }
     }
     this.values = scratch;
     this.scratch = values;
+  }
+
+  /** The neighbour's value, or this cell's own value where the edge or a wall reflects it. */
+  private neighbour(
+    index: number,
+    exists: boolean,
+    offset: number,
+    here: number,
+    walls: Readonly<Uint8Array> | undefined,
+  ): number {
+    if (!exists || walls?.[index + offset]) return here;
+    return this.values[index + offset];
   }
 
   private indexAt(x: number, y: number): number {

@@ -138,4 +138,114 @@ describe('Simulation', () => {
 
     expect(simulation.hasCustomLayout()).toBe(false);
   });
+
+  it('dragTool_wallTool_paintsAnUnbrokenLineAndMakesLayoutCustom', () => {
+    simulation.setTool('wall');
+
+    simulation.applyTool(100, 100);
+    simulation.dragTool(300, 100);
+
+    const walls = simulation.world.obstacles;
+    const alongLine = [100, 150, 200, 250, 300].map((x) => walls.isBlockedAt(x, 100));
+    expect({ alongLine, custom: simulation.hasCustomLayout() }).toEqual({
+      alongLine: [true, true, true, true, true],
+      custom: true,
+    });
+  });
+
+  it('dragTool_afterEndStroke_paintsNothing', () => {
+    simulation.setTool('wall');
+    simulation.applyTool(100, 100);
+    simulation.endStroke();
+
+    simulation.dragTool(300, 100);
+
+    expect(simulation.world.obstacles.isBlockedAt(200, 100)).toBe(false);
+  });
+
+  it('dragTool_toolWithoutDrag_changesNothing', () => {
+    simulation.setTool('food');
+    simulation.applyTool(200, 150);
+    const piles = simulation.world.foodSources.length;
+
+    const changed = simulation.dragTool(260, 150);
+
+    expect({ changed, piles: simulation.world.foodSources.length }).toEqual({
+      changed: false,
+      piles,
+    });
+  });
+
+  it('applyTool_eraseOverAWall_clearsIt', () => {
+    simulation.setTool('wall');
+    simulation.applyTool(100, 100);
+    simulation.setTool('erase');
+
+    simulation.applyTool(100, 100);
+
+    expect(simulation.world.obstacles.isBlockedAt(100, 100)).toBe(false);
+  });
+
+  it('dragTool_eraseAcrossAWall_cutsAGap', () => {
+    simulation.setTool('wall');
+    simulation.applyTool(200, 50);
+    simulation.dragTool(200, 250);
+    simulation.setTool('erase');
+
+    simulation.applyTool(150, 150);
+    simulation.dragTool(250, 150);
+
+    const walls = simulation.world.obstacles;
+    expect([walls.isBlockedAt(200, 60), walls.isBlockedAt(200, 150)]).toEqual([true, false]);
+  });
+
+  it('endStroke_afterDragging_savesTheWholeStrokeForReset', () => {
+    simulation.setTool('wall');
+    simulation.applyTool(100, 100);
+    simulation.dragTool(300, 100);
+
+    simulation.endStroke();
+    simulation.reset();
+
+    expect(simulation.world.obstacles.isBlockedAt(300, 100)).toBe(true);
+  });
+
+  it('newRandomWorld_midStroke_dropsTheStrokeToo', () => {
+    simulation.setTool('wall');
+    simulation.applyTool(100, 100);
+    simulation.dragTool(300, 100);
+
+    simulation.newRandomWorld();
+
+    expect({
+      custom: simulation.hasCustomLayout(),
+      walls: simulation.world.obstacles.blockedCells().length,
+    }).toEqual({ custom: false, walls: 0 });
+  });
+
+  it('applyTool_eraseOnAPile_removesThePileButNotNearbyWall', () => {
+    simulation.setTool('food');
+    simulation.applyTool(200, 150);
+    simulation.setTool('wall');
+    simulation.applyTool(200, 190);
+    const piles = simulation.world.foodSources.length;
+    simulation.setTool('erase');
+
+    simulation.applyTool(200, 150);
+
+    expect({
+      piles: simulation.world.foodSources.length,
+      wallKept: simulation.world.obstacles.isBlockedAt(200, 190),
+    }).toEqual({ piles: piles - 1, wallKept: true });
+  });
+
+  it('reset_afterPaintingWalls_keepsThem', () => {
+    simulation.setTool('wall');
+    simulation.applyTool(100, 100);
+    simulation.dragTool(300, 100);
+
+    simulation.reset();
+
+    expect(simulation.world.obstacles.isBlockedAt(200, 100)).toBe(true);
+  });
 });

@@ -14,7 +14,7 @@ npx ng test --watch=false    # unit tests (Vitest)
 ## How it works
 
 - **Engine** (`src/app/sim/`, no Angular): `World` holds the nest, ants, food and two
-  `PheromoneGrid`s, the *food trail* (laid by ants carrying food) and the *home trail* (laid by
+  `PheromoneGrid`s, the _food trail_ (laid by ants carrying food) and the _home trail_ (laid by
   searching ants). Each step every ant steers (`ant-behavior.ts`), moves, picks up or drops food,
   and lays pheromone whose strength fades with steps since it last touched the nest or food.
   The grids then diffuse and evaporate.
@@ -24,4 +24,21 @@ npx ng test --watch=false    # unit tests (Vitest)
   `requestAnimationFrame` loop; `ConfigPanel` builds its sliders from `config-fields.ts`.
   Settings marked ↻ apply on **Reset**; all others apply live.
 
-Keyboard: **Space** pauses/resumes (can be turned off under Display).
+## Editing the world
+
+Pick a tool in the top bar, then click (or drag) on the canvas:
+
+| Tool     | Key | Does                                                        |
+| -------- | --- | ----------------------------------------------------------- |
+| 👆 Watch | 1   | nothing (the default)                                       |
+| 🍎 Food  | 2   | adds a food pile                                            |
+| 🏠 Nest  | 3   | moves the nest                                              |
+| 🧱 Wall  | 4   | paints walls; drag to draw a line                           |
+| 🧽 Erase | 5   | removes the pile you click, otherwise rubs out walls (drag) |
+
+After your first edit, **Reset** rebuilds your layout (piles refilled, walls kept); **🎲 New
+world** makes a random one. Ants can't walk, smell or see through walls, and trails don't spread
+through them. The design is in `docs/design/canvas-editing.md`; plans are in `docs/roadmap.md`.
+
+Keyboard: **Space** pauses/resumes and **1–5** pick a tool (both can be turned off with the
+"Keyboard shortcuts" setting).

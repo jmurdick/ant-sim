@@ -5,6 +5,8 @@ import { DEFAULT_CONFIG, SimConfig } from './sim/sim-config';
 import { World, WorldStats } from './sim/world';
 import { WorldLayout } from './sim/world-layout';
 import { EditTool } from './edit-tool';
+import { Point } from './sim/point';
+import { TOOL_HANDLERS } from './tool-handlers';
 
 /** Random source for new worlds; tests override it with a seeded generator. */
 export const RANDOM_SOURCE = new InjectionToken<RandomSource>('RANDOM_SOURCE', {
@@ -52,6 +54,10 @@ export class Simulation {
     );
   });
 
+  /** Where the current pointer stroke last was; null when no button is held. */
+  private strokeAt: Point | null = null;
+  /** Whether the current stroke's drags changed the world since its layout was saved. */
+  private strokeChangedWorld = false;
   private lastStatsAt = 0;
   private framesSinceStats = 0;
 
@@ -76,24 +82,48 @@ export class Simulation {
   }
 
   /**
-   * Applies the current tool at a world position. Returns whether the world changed; a change
-   * makes the layout custom, so Reset keeps it.
+   * Applies the current tool at a world position (pointer down) and starts a stroke that
+   * `dragTool` continues. Returns whether the world changed; a change makes the layout custom,
+   * so Reset keeps it.
    */
   applyTool(x: number, y: number): boolean {
-    const changed = this.editWorld(x, y);
-    if (changed) {
-      this.customLayout.set(this.currentWorld.layout());
-      this.statsSignal.set(this.currentWorld.stats());
-    }
+    this.endStroke();
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
+    const at = { x, y };
+    this.strokeAt = at;
+    const changed = TOOL_HANDLERS[this.tool()].down(this.currentWorld, this.config(), at);
+    if (changed) this.saveLayout();
     return changed;
   }
 
+  /** Continues the stroke to (x, y). Ignored without a stroke or for tools that don't drag. */
+  dragTool(x: number, y: number): boolean {
+    const from = this.strokeAt;
+    const drag = TOOL_HANDLERS[this.tool()].drag;
+    if (!from || !drag || !Number.isFinite(x) || !Number.isFinite(y)) return false;
+    const to = { x, y };
+    this.strokeAt = to;
+    const changed = drag(this.currentWorld, from, to);
+    // Saving the layout scans every wall cell, so a drag saves once, when the stroke ends.
+    if (changed) this.strokeChangedWorld = true;
+    return changed;
+  }
+
+  /** Ends the current stroke (pointer up or cancelled) and saves what it drew. */
+  endStroke(): void {
+    if (this.strokeChangedWorld) this.saveLayout();
+    this.strokeAt = null;
+    this.strokeChangedWorld = false;
+  }
+
   setTool(tool: EditTool): void {
+    this.endStroke();
     this.toolSignal.set(tool);
   }
 
   /** Rebuilds the world from the current config (and custom layout, if any), keeping paused. */
   reset(): void {
+    this.endStroke();
     const config = this.config();
     this.currentWorld = new World(config, this.random, this.customLayout() ?? undefined);
     this.builtFrom.set({ ...config });
@@ -102,6 +132,7 @@ export class Simulation {
 
   /** Drops any custom layout and builds a new random world. */
   newRandomWorld(): void {
+    this.endStroke();
     this.customLayout.set(null);
     this.reset();
   }
@@ -111,18 +142,9 @@ export class Simulation {
     this.newRandomWorld();
   }
 
-  private editWorld(x: number, y: number): boolean {
-    const world = this.currentWorld;
-    switch (this.tool()) {
-      case 'food':
-        return world.addFood(x, y, this.config().foodPerSource);
-      case 'nest':
-        return world.moveNest(x, y);
-      case 'erase':
-        return world.removeFoodAt(x, y);
-      case 'watch':
-        return false;
-    }
+  private saveLayout(): void {
+    this.customLayout.set(this.currentWorld.layout());
+    this.statsSignal.set(this.currentWorld.stats());
   }
 
   /** Called once per animation frame. Advances the world unless paused and throttles stats. */

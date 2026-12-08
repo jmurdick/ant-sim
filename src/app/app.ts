@@ -24,7 +24,7 @@ export class App {
   protected readonly tools = EDIT_TOOLS;
 
   /**
-   * Space toggles pause and 1–4 pick a tool, unless shortcuts are off or the focused control
+   * Space toggles pause and 1–5 pick a tool, unless shortcuts are off or the focused control
    * uses that key itself (Space presses buttons; digits type into text fields).
    */
   protected onKeydown(event: KeyboardEvent): void {

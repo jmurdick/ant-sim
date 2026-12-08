@@ -1,3 +1,4 @@
+import { ObstacleGrid } from './obstacle-grid';
 import { World } from './world';
 
 const BACKGROUND = '#1b1712';
@@ -5,6 +6,7 @@ const BACKGROUND = '#1b1712';
 const TRAIL_FULL_INTENSITY = 6;
 const FOOD_TRAIL_RGB = [255, 150, 60] as const;
 const HOME_TRAIL_RGB = [80, 150, 255] as const;
+const WALL_RGB = [0x6b, 0x62, 0x58] as const;
 const ANT_SIZE = 12;
 /** The 🐜 glyph faces left on common emoji fonts; rotate so it faces its heading. */
 const ANT_SPRITE_HEADING = Math.PI;
@@ -21,6 +23,10 @@ export class WorldRenderer {
   private readonly trailContext: CanvasRenderingContext2D;
   private trailImage: ImageData | null = null;
   private readonly antSprite: HTMLCanvasElement;
+  private readonly wallCanvas: HTMLCanvasElement;
+  private readonly wallContext: CanvasRenderingContext2D;
+  /** The ObstacleGrid (and its version) the wall canvas was last drawn from. */
+  private drawnWalls: { grid: ObstacleGrid; version: number } | null = null;
 
   constructor(
     private readonly context: CanvasRenderingContext2D,
@@ -29,6 +35,8 @@ export class WorldRenderer {
     this.trailCanvas = document.createElement('canvas');
     this.trailContext = requireContext(this.trailCanvas);
     this.antSprite = createEmojiSprite('🐜', ANT_SIZE * pixelRatio);
+    this.wallCanvas = document.createElement('canvas');
+    this.wallContext = requireContext(this.wallCanvas);
   }
 
   render(world: World, visibility: TrailVisibility): void {
@@ -37,6 +45,7 @@ export class WorldRenderer {
     ctx.fillStyle = BACKGROUND;
     ctx.fillRect(0, 0, world.width, world.height);
     this.drawTrails(world, visibility);
+    this.drawWalls(world.obstacles);
     this.drawFood(world);
     this.drawNest(world);
     this.drawAnts(world);
@@ -70,6 +79,33 @@ export class WorldRenderer {
       this.trailImage = this.trailContext.createImageData(cols, rows);
     }
     return this.trailImage;
+  }
+
+  /** Walls change only when edited, so the cell image is rebuilt only when the version moves. */
+  private drawWalls(walls: ObstacleGrid): void {
+    const drawn = this.drawnWalls;
+    if (drawn?.grid !== walls || drawn.version !== walls.version) {
+      this.redrawWallImage(walls);
+      this.drawnWalls = { grid: walls, version: walls.version };
+    }
+    this.context.imageSmoothingEnabled = false;
+    this.context.drawImage(this.wallCanvas, 0, 0, walls.worldWidth, walls.worldHeight);
+  }
+
+  private redrawWallImage(walls: ObstacleGrid): void {
+    this.wallCanvas.width = walls.cols;
+    this.wallCanvas.height = walls.rows;
+    const image = this.wallContext.createImageData(walls.cols, walls.rows);
+    const blocked = walls.blocked;
+    for (let i = 0; i < blocked.length; i++) {
+      if (blocked[i] !== 1) continue;
+      const p = i * 4;
+      image.data[p] = WALL_RGB[0];
+      image.data[p + 1] = WALL_RGB[1];
+      image.data[p + 2] = WALL_RGB[2];
+      image.data[p + 3] = 255;
+    }
+    this.wallContext.putImageData(image, 0, 0);
   }
 
   private drawFood(world: World): void {

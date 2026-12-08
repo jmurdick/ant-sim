@@ -2,7 +2,9 @@ import { Ant } from './ant';
 import { AntSurroundings, stepAnt } from './ant-behavior';
 import { FoodSource } from './food-source';
 import { Nest } from './nest';
+import { ObstacleGrid } from './obstacle-grid';
 import { PheromoneGrid } from './pheromone-grid';
+import { Point } from './point';
 import { RandomSource } from './random';
 import { SimConfig } from './sim-config';
 import { WorldLayout } from './world-layout';
@@ -20,6 +22,11 @@ const EDGE_MARGIN = 40;
 export const MAX_FOOD_SOURCES = 20;
 /** Extra reach around a pile's radius when erasing, so small piles are easy to hit. */
 const ERASE_SLOP = 8;
+/**
+ * Radius of the wall brush, in world units. A brushed wall is about 2 × 8 = 16 units thick, more
+ * than an ant's longest step (max speed 4), so ants can't step over one.
+ */
+export const WALL_BRUSH_RADIUS = 8;
 const PLACEMENT_ATTEMPTS = 200;
 
 export interface WorldStats {
@@ -43,6 +50,7 @@ export class World implements AntSurroundings {
   readonly foodSources: FoodSource[] = [];
   readonly foodTrail = new PheromoneGrid(WORLD_WIDTH, WORLD_HEIGHT, PHEROMONE_CELL_SIZE);
   readonly homeTrail = new PheromoneGrid(WORLD_WIDTH, WORLD_HEIGHT, PHEROMONE_CELL_SIZE);
+  readonly obstacles = new ObstacleGrid(WORLD_WIDTH, WORLD_HEIGHT, PHEROMONE_CELL_SIZE);
   private tick = 0;
   /** Ants leave in spawn order: ants[0 .. released) are out, the rest still wait inside. */
   private released = 0;
@@ -55,7 +63,10 @@ export class World implements AntSurroundings {
     layout?: WorldLayout,
   ) {
     this.nest = { x: this.width / 2, y: this.height / 2, radius: NEST_RADIUS, foodStored: 0 };
-    if (layout) this.moveNest(layout.nest.x, layout.nest.y);
+    if (layout) {
+      this.moveNest(layout.nest.x, layout.nest.y);
+      this.obstacles.block(layout.walls);
+    }
     this.ants = this.spawnAnts(toCount(config.antCount));
     const amount = toCount(config.foodPerSource);
     if (layout) {
@@ -66,9 +77,13 @@ export class World implements AntSurroundings {
     }
   }
 
-  /** Adds a pile centred at (x, y). Returns false if it is outside, on the nest, or over the cap. */
+  /**
+   * Adds a pile centred at (x, y). Returns false if it is outside, overlaps the nest or a wall, or
+   * the pile cap is reached.
+   */
   addFood(x: number, y: number, amount: number): boolean {
     if (!this.contains(x, y) || this.foodSources.length >= MAX_FOOD_SOURCES) return false;
+    if (this.obstacles.anyBlockedWithin({ x, y }, FOOD_RADIUS)) return false;
     if (Math.hypot(x - this.nest.x, y - this.nest.y) < NEST_RADIUS + FOOD_RADIUS) return false;
     this.foodSources.push(createFood(x, y, toCount(amount)));
     return true;
@@ -86,7 +101,7 @@ export class World implements AntSurroundings {
 
   /**
    * Moves the nest to (x, y), kept inside the world margin. Returns false if (x, y) is outside
-   * or the nest would overlap a food pile.
+   * or the nest would overlap a food pile or a wall.
    */
   moveNest(x: number, y: number): boolean {
     if (!this.contains(x, y)) return false;
@@ -95,7 +110,8 @@ export class World implements AntSurroundings {
     const overlapsFood = this.foodSources.some(
       (food) => Math.hypot(nx - food.x, ny - food.y) < NEST_RADIUS + food.radius,
     );
-    if (overlapsFood) return false;
+    if (overlapsFood || this.obstacles.anyBlockedWithin({ x: nx, y: ny }, NEST_RADIUS))
+      return false;
     this.nest.x = nx;
     this.nest.y = ny;
     return true;
@@ -106,7 +122,27 @@ export class World implements AntSurroundings {
     return {
       nest: { x: this.nest.x, y: this.nest.y },
       food: this.foodSources.map((food) => ({ x: food.x, y: food.y })),
+      walls: this.obstacles.blockedCells(),
     };
+  }
+
+  /**
+   * Paints wall along the line from `from` to `to` with the wall brush (a dot when they are
+   * equal). Cells under the nest or a pile are skipped. Returns whether any cell changed.
+   */
+  paintWall(from: Point, to: Point): boolean {
+    const clear = (centre: Point) => !this.isUnderNestOrFood(centre);
+    return this.obstacles.paint(from, to, WALL_BRUSH_RADIUS, clear) > 0;
+  }
+
+  /** Rubs out wall along the line from `from` to `to` with the wall brush. */
+  eraseWall(from: Point, to: Point): boolean {
+    return this.obstacles.erase(from, to, WALL_BRUSH_RADIUS) > 0;
+  }
+
+  private isUnderNestOrFood(p: Point): boolean {
+    if (Math.hypot(p.x - this.nest.x, p.y - this.nest.y) <= this.nest.radius) return true;
+    return this.foodSources.some((food) => Math.hypot(p.x - food.x, p.y - food.y) <= food.radius);
   }
 
   private contains(x: number, y: number): boolean {
@@ -120,8 +156,9 @@ export class World implements AntSurroundings {
       if (ant.inNest) continue;
       stepAnt(ant, this, config);
     }
-    this.foodTrail.evaporateAndDiffuse(config.evaporation, config.diffusion);
-    this.homeTrail.evaporateAndDiffuse(config.evaporation, config.diffusion);
+    const walls = this.obstacles.blocked;
+    this.foodTrail.evaporateAndDiffuse(config.evaporation, config.diffusion, walls);
+    this.homeTrail.evaporateAndDiffuse(config.evaporation, config.diffusion, walls);
     this.tick++;
   }
 
@@ -178,6 +215,7 @@ export class World implements AntSurroundings {
       stepsSinceTarget: 0,
       nestOffsetX: 0,
       nestOffsetY: 0,
+      wallSide: 0,
     }));
   }
 

@@ -5,6 +5,7 @@ sources, config panel, reset). See the README for how v1 works.
 
 The phases are ordered by dependency, so each phase builds on the ones before it. Within a
 phase, items can be done in any order. Every item lists:
+
 - what changes in the sim
 - the code seam it needs
 - an **exam**: a check that can fail, run before it counts as done
@@ -26,6 +27,7 @@ phase, items can be done in any order. Every item lists:
 ## Phase 1: Navigation and world editing
 
 ### 1.1 Path integration (ants remember the way home)
+
 - **Change:** each ant keeps a running vector back to the nest. A loaded ant with no home scent
   heads along that vector instead of wandering. A small per-step error, controlled by a slider,
   makes the vector less reliable over distance.
@@ -34,6 +36,7 @@ phase, items can be done in any order. Every item lists:
   steps. Today this fails.
 
 ### 1.2 Interactive canvas editing
+
 - **Change:** a tool picker in the top bar, with tools for food 🍎, nest 🏠, wall 🧱 and eraser.
   Click or drag on the canvas to place or remove things.
 - **Seam:** map screen coordinates to world coordinates in `SimCanvas`, and add `World` methods
@@ -41,6 +44,7 @@ phase, items can be done in any order. Every item lists:
 - **Exam:** a food pile placed by clicking gets found and collected.
 
 ### 1.2.1 Ants leave the nest gradually
+
 - **Change:** ants start inside the nest and leave a few per step, set by a "release rate"
   slider. Today all of them leave on the same step, so a ring of ants spreads out from the nest
   at once.
@@ -48,13 +52,43 @@ phase, items can be done in any order. Every item lists:
 - **Exam:** at step N, no more than N × rate ants are outside the nest.
 
 ### 1.3 Obstacles / terrain
+
 - **Change:** a blocked-cell grid, drawn with the wall tool. Ants can't enter blocked cells,
   sensors read zero there, and pheromone doesn't diffuse through walls.
 - **Shows:** ACO finding the shortest path around a barrier, the classic two-bridge experiment.
 - **Exam:** in a two-route maze, most traffic ends up on the shorter route by step N, checked
   across 3 random seeds.
 
+### 1.3.2 Trails that bend round walls (raised 2026-12-08)
+
+- **Today:** loaded ants walk round a wall (wall following, added with 1.3), but the food trail
+  they leave runs straight from the pile into the wall, so new foragers pile up at the wall and
+  have to find the way round themselves.
+- **Change:** while an ant is wall-following, its deposits keep marking the path it actually
+  walks (round the end), and the dead-end stretch into the wall fades because it is no longer
+  reinforced. Options to compare: keep freshness from resetting during a detour, lay a stronger
+  trail on the detour, or have searching ants that hit a wall start wall following too.
+- **Exam:** with a long wall between the nest and a pile, the share of food-trail strength on
+  the route round the wall's end (against the stretch ending at the wall) rises above X by step
+  N, and deliveries per 1000 steps at least double compared with 1.3, across 3 seeds.
+
+### 1.3.1 Climbable obstacles (walls phase 2, raised 2026-12-08)
+
+- **Change:** real ants climb over obstacles; it just costs them. Obstacles get a climb cost
+  instead of being solid: ants crossing one move slower (and, with 2.1, spend more energy), so a
+  short climb can beat a long walk around. Solid walls stay available as a cost of "impassable".
+- **Tool:** the wall tool gets a choice of obstacle (🪨 rock: climbable, slow; 🧱 wall: solid),
+  or a cost slider for the brush.
+- **Behaviour:** today's ants only follow scent, so the colony "chooses" the cheaper route the
+  ACO way: the faster route gets more round trips and so a stronger trail. 5.1's τ^α · η^β rule
+  can add the cost directly as a heuristic η (cheaper next cell = more likely).
+- **Seam:** `ObstacleGrid` (1.3) stores a cost per cell instead of a yes/no, and movement scales
+  speed by it.
+- **Exam:** with a low climb cost the colony goes over a thin ridge; with a high cost it goes
+  around; across 3 seeds.
+
 ### 1.4 Presets, save/load and charts
+
 - **Change:**
   - Named presets stored in localStorage: config plus world layout (walls, food, nest).
   - Export and import presets as JSON.
@@ -64,11 +98,26 @@ phase, items can be done in any order. Every item lists:
 - **Exam:** save, reload the page and load the preset again; the world matches the original
   exactly.
 
+### 1.5 Food piles of different sizes (raised 2026-12-08)
+
+- **Change:**
+  - Piles in a random world get different amounts, between a min and max set with sliders (or
+    the "Food per source" value with a spread).
+  - A pile's drawn size and pickup radius grow with its amount and shrink as it is eaten.
+  - The Food tool can place a small, medium or large pile.
+- **Shows:** whether the colony favours the richer pile when two are the same distance away (with
+  5.1's heuristic, or by more ants laying a stronger trail to it).
+- **Seam:** `FoodSource` radius becomes derived from `amount`; `WorldLayout` stores each pile's
+  size so Reset and presets (1.4) rebuild it.
+- **Exam:** in a world with one large and one small pile at the same distance, the large pile's
+  trail carries more traffic by step N, across 3 seeds.
+
 ---
 
 ## Phase 2: Colony life
 
 ### 2.1 Energy, birth and death
+
 - **Change:**
   - Ants spend energy as they move and eat from the nest's store.
   - The nest turns stored food into new ants, with a cost per ant set by a slider.
@@ -86,12 +135,14 @@ phase, items can be done in any order. Every item lists:
 - **Exam:** a colony with no reachable food dies out; one with plenty of food grows.
 
 ### 2.2 Castes (workers, warriors and others)
-| Caste | Role | Look |
-|---|---|---|
-| Worker | foraging (v1 behaviour) | 🐜 |
+
+| Caste   | Role                                                                                             | Look                                  |
+| ------- | ------------------------------------------------------------------------------------------------ | ------------------------------------- |
+| Worker  | foraging (v1 behaviour)                                                                          | 🐜                                    |
 | Warrior | patrols near the nest, answers alarm pheromone, fights enemies; slower, more health, more damage | larger 🐜 with a red tint or ⚔️ badge |
-| Scout | wanders widely, lays a weak food trail when it finds food; recruits workers | small, fast |
-| Nurse | stays home and speeds up making new ants | stays inside the nest radius |
+| Scout   | wanders widely, lays a weak food trail when it finds food; recruits workers                      | small, fast                           |
+| Nurse   | stays home and speeds up making new ants                                                         | stays inside the nest radius          |
+
 - **Seam:** the **pluggable ant-behaviour strategy**, one behaviour per caste. Each ant gets a
   `caste` and caste stats (speed, health, damage, carrying capacity).
 - **Allocation, an open decision:**
@@ -103,6 +154,7 @@ phase, items can be done in any order. Every item lists:
   warriors when enemies appear for (b).
 
 ### 2.3 Nest storage and expansion (to consider, raised 2026-12-08)
+
 - **Storage capacity:** the nest holds at most a set amount of food. When it is full, returning
   ants wait or drop food outside, where it can spoil. The capacity grows with the nest's size.
 - **Expanding the nest:** some ants become diggers instead of foragers. Digging raises capacity
@@ -120,6 +172,7 @@ phase, items can be done in any order. Every item lists:
 ## Phase 3: Threats
 
 ### 3.1 Health and combat
+
 - **Change:** ants and other creatures get health. Fights happen on contact, with damage per
   step and death. Dead ants leave a corpse that decays.
 - **Seam:** a shared `Creature` base (position, heading, health, faction) and a spatial hash for
@@ -127,6 +180,7 @@ phase, items can be done in any order. Every item lists:
 - **Exam:** a warrior beats one beetle more than X% of the time, and a worker loses to one.
 
 ### 3.2 Enemies (beetles 🪲, spiders 🕷️ and more)
+
 - **Change:**
   - Enemies come in from the edges on a timer or at random, at a rate set by a slider.
   - Beetles go after food piles and eat them.
@@ -136,6 +190,7 @@ phase, items can be done in any order. Every item lists:
   amount compared with enemies off.
 
 ### 3.3 Alarm pheromone
+
 - **Change:** an ant that is attacked lays alarm pheromone. Warriors follow it and workers avoid
   it.
 - **Seam:** **named pheromone channels**, a `Record<TrailKind, PheromoneGrid>`. Each kind gets a
@@ -147,11 +202,13 @@ phase, items can be done in any order. Every item lists:
 ## Phase 4: Environment and weather
 
 ### 4.1 Weather system
+
 - **Change:** a weather state machine with clear, rain 🌧️ and storm ⛈️ states. Transitions are
   random, with a slider for how often weather changes, plus a manual "make it rain" button.
   Rain is drawn as particles over the canvas.
 
 ### 4.2 Rain effects
+
 - **Pheromones:** evaporation goes up for the duration (washing out), and diffusion goes up
   (smearing).
 - **Food:** piles lose units, or drift downhill if terrain has slope (stretch goal).
@@ -163,6 +220,7 @@ phase, items can be done in any order. Every item lists:
 - **Exam:** a storm wipes out existing trails, and they re-form after the rain stops.
 
 ### 4.3 Day/night (optional)
+
 - **Change:** a cycle that changes activity levels (fewer foragers at night, more predators).
   Rendered with a darkening overlay.
 
@@ -171,6 +229,7 @@ phase, items can be done in any order. Every item lists:
 ## Phase 5: Advanced algorithms
 
 ### 5.1 Classic ACO turning rule
+
 - **Change:** ants pick a direction with probability proportional to τ^α · η^β, where τ is
   pheromone strength and η is a heuristic such as being closer to food. α and β are sliders.
   This is a second steering strategy, switchable in the panel.
@@ -178,6 +237,7 @@ phase, items can be done in any order. Every item lists:
   shorter path, and the chart lets you compare how fast.
 
 ### 5.2 Repellent / "empty" pheromone
+
 - **Change:** an ant that reaches an empty pile marks the spot with repellent so others stop
   going there.
 - **Exam:** visits to a depleted pile fall off faster with repellent on.
@@ -187,6 +247,7 @@ phase, items can be done in any order. Every item lists:
 ## Phase 6: Multiple colonies
 
 ### 6.1 Competing colonies
+
 - **Change:** 2 to 4 colonies, each with its own colour, pheromone channels and castes. They
   compete for food, and warriors fight rival ants.
 - **Seam:** everything becomes per-colony (pheromone channels, stats, config defaults). The
@@ -212,16 +273,16 @@ phase, items can be done in any order. Every item lists:
 
 ## Seam summary
 
-| Seam | Built with |
-|---|---|
-| Path-integration vector on `Ant` | 1.1 |
-| Screen-to-world input plus World add/remove | 1.2 |
-| Blocked-cell grid | 1.3 |
-| Per-ant "inside the nest" state | 1.2.1 |
-| Growing and shrinking ant list, `Colony` object | 2.1 |
-| Nest capacity and digging progress on `Colony` | 2.3 |
-| Behaviour strategy per caste | 2.2 |
-| `Creature` base, health, spatial hash | 3.1 |
-| Named pheromone channels | 3.3 |
-| Weather modifiers on the live config | 4.1 |
-| Per-colony everything | 6.1 |
+| Seam                                            | Built with |
+| ----------------------------------------------- | ---------- |
+| Path-integration vector on `Ant`                | 1.1        |
+| Screen-to-world input plus World add/remove     | 1.2        |
+| Blocked-cell grid                               | 1.3        |
+| Per-ant "inside the nest" state                 | 1.2.1      |
+| Growing and shrinking ant list, `Colony` object | 2.1        |
+| Nest capacity and digging progress on `Colony`  | 2.3        |
+| Behaviour strategy per caste                    | 2.2        |
+| `Creature` base, health, spatial hash           | 3.1        |
+| Named pheromone channels                        | 3.3        |
+| Weather modifiers on the live config            | 4.1        |
+| Per-colony everything                           | 6.1        |

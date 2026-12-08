@@ -12,6 +12,9 @@
     [style.aspect-ratio]="worldWidth + ' / ' + worldHeight"
     [class.editing]="simulation.tool() !== 'watch'"
     (pointerdown)="onPointerDown($event)"
+    (pointermove)="onPointerMove($event)"
+    (pointerup)="onPointerEnd()"
+    (pointercancel)="onPointerEnd()"
   ></canvas>
 
   @if (unsupported()) {

@@ -1,5 +1,6 @@
 import { Ant } from './ant';
 import { AntSurroundings, HOME_SEARCH_RADIUS, SCENT_THRESHOLD, stepAnt } from './ant-behavior';
+import { ObstacleGrid } from './obstacle-grid';
 import { PheromoneGrid } from './pheromone-grid';
 import { DEFAULT_CONFIG, SimConfig } from './sim-config';
 
@@ -27,6 +28,7 @@ function surroundings(overrides: Partial<AntSurroundings> = {}): AntSurroundings
     foodSources: [],
     foodTrail: new PheromoneGrid(200, 200, 4),
     homeTrail: new PheromoneGrid(200, 200, 4),
+    obstacles: new ObstacleGrid(200, 200, 4),
     width: 200,
     height: 200,
     random: () => 0.5,
@@ -44,6 +46,7 @@ function antFacingEast(overrides: Partial<Ant> = {}): Ant {
     stepsSinceTarget: 0,
     nestOffsetX: 0,
     nestOffsetY: 0,
+    wallSide: 0,
     ...overrides,
   };
 }
