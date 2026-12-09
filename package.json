@@ -10,6 +10,7 @@
     "exams": "ng test --configuration exams --watch=false"
   },
   "private": true,
+  "license": "MIT",
   "packageManager": "npm@11.19.0",
   "dependencies": {
     "@angular/common": "^21.2.0",

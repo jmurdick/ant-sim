@@ -49,3 +49,7 @@ through them. The design is in `docs/design/canvas-editing.md`; plans are in `do
 
 Keyboard: **Space** pauses/resumes and **1–5** pick a tool (both can be turned off with the
 "Keyboard shortcuts" setting).
+
+## Licence
+
+MIT; see `LICENSE`.

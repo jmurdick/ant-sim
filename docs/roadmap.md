@@ -30,6 +30,43 @@ the items are listed in build order. Every item lists:
 
 ---
 
+## Delivery: GitHub, pipeline and a public page (raised 2026-12-08)
+
+Built next, before 1.5, so every later item is tested by the pipeline and can be tried on the
+page. Items D1–D3 go in this order.
+
+### D1 Remote repository on GitHub
+
+- **Change:** create `jmurdick/ant-sim` on GitHub and push `main` with its history. Feature
+  branches are pushed and merged through pull requests from then on.
+- **Line endings:** add a `.gitattributes` (`* text=auto eol=lf`) so Windows checkouts stop
+  showing whole files as changed after Prettier runs (the CRLF noise seen since v1).
+- **Before pushing:** read every tracked file for anything private (the one config file,
+  `.vscode/mcp.json`, only runs the Angular CLI's MCP server) and pick a licence if public.
+  Done 2026-12-09: the repository is public under MIT (`LICENSE`), the files and history held
+  nothing private, and the unpushed commits were rewritten to author with the GitHub noreply
+  address, which is now this clone's `user.email`.
+- **Exam:** a fresh clone builds and passes `npm test` and `npm run exams`; `git status` on a
+  Windows checkout is clean after `npx prettier --write .`.
+
+### D2 Pipeline (GitHub Actions)
+
+- **Change:** one workflow on every push and pull request: `npm ci`, Prettier check, `ng build`,
+  unit tests, then the exams (about 70 s, cheap enough to run every time). Node pinned to the
+  version used locally (24). A failing step fails the pull request.
+- **Seam:** `npm test` runs once and exits (no watch) so CI and people run the same command.
+- **Exam:** a pull request with a deliberately broken exam shows a red check, and the fixed
+  version goes green.
+
+### D3 Public page (GitHub Pages)
+
+- **Change:** after D2 passes on `main`, the workflow builds with `--base-href /ant-sim/` and
+  deploys to GitHub Pages at `https://jmurdick.github.io/ant-sim/`. Pull requests only build.
+- **Note for 1.5:** browser storage is per site, and every Pages project of the account shares
+  `jmurdick.github.io`, so saved presets use keys prefixed `ant-sim:`.
+- **Exam:** the deployed page loads with no console errors, the colony delivers food, and the
+  page shows the commit it was built from (so you can tell an old deploy from a new one).
+
 ## Phase 1: Navigation and world editing
 
 ### 1.1 Path integration (ants remember the way home) — **Done** (0169d0f)
@@ -312,15 +349,17 @@ the items are listed in build order. Every item lists:
    rain pools in valleys and floods low nests, and food rolls downhill. Decide when Phase 4 is
    close; until then the world stays flat, with obstacles (1.3, 1.6, 1.8).
 5. World size: does it stay at 960×640, or grow and scroll once there are several colonies?
-6. Breeding (2.1): a simple food-to-ant conversion, or a queen with eggs and a brood stage?
-7. Storage (2.3): what happens to food that arrives at a full nest: does it wait, get dropped,
+6. ~~Repository visibility (D1)~~ **Decided 2026-12-09:** public, MIT licence.
+7. Breeding (2.1): a simple food-to-ant conversion, or a queen with eggs and a brood stage?
+8. Storage (2.3): what happens to food that arrives at a full nest: does it wait, get dropped,
    or spoil?
-8. Do foragers eat at the pile, or only at the nest?
+9. Do foragers eat at the pile, or only at the nest?
 
 ## Seam summary
 
 | Seam                                              | Built with   |
 | ------------------------------------------------- | ------------ |
+| GitHub remote, CI workflow, Pages deploy          | D1–D3        |
 | Path-integration vector on `Ant`                  | 1.1 (done)   |
 | Screen-to-world input plus World add/remove       | 1.2 (done)   |
 | Per-ant "inside the nest" state                   | 1.2.1 (done) |
