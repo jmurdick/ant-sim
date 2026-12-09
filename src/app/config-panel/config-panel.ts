@@ -1,5 +1,6 @@
-import { Component, inject } from '@angular/core';
+import { Component, DOCUMENT, inject } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
+import { readBuildLink } from '../build-commit';
 import {
   BOOLEAN_FIELDS,
   BooleanConfigKey,
@@ -23,6 +24,8 @@ export class ConfigPanel {
     fields: NUMERIC_FIELDS.filter((f) => f.group === name),
   }));
   protected readonly toggles = BOOLEAN_FIELDS;
+  /** Link to the commit the deployed page was built from; null when running a local build. */
+  protected readonly build = readBuildLink(inject(DOCUMENT));
 
   protected readonly digitsByKey = new Map(NUMERIC_FIELDS.map((f) => [f.key, digitsFor(f.step)]));
 

@@ -19,6 +19,10 @@ describe('ConfigPanel', () => {
     expect(element.querySelector(`input[type=range]#cfg-${key}`)).not.toBeNull();
   });
 
+  it('render_unstampedPage_saysLocalBuild', () => {
+    expect(element.querySelector('.build')?.textContent?.trim()).toBe('Local build');
+  });
+
   it('sliderInput_movingEvaporation_updatesSimulationConfig', () => {
     const slider = element.querySelector<HTMLInputElement>('#cfg-evaporation')!;
 
@@ -45,6 +49,31 @@ describe('ConfigPanel', () => {
     checkbox.dispatchEvent(new Event('change'));
 
     expect(TestBed.inject(Simulation).config().showFoodTrail).toBe(false);
+  });
+});
+
+describe('ConfigPanel on a deployed page', () => {
+  const SHA = '25a7533f0c1d2e3b4a5968778695a4b3c2d1e0f9';
+  let stamp: HTMLMetaElement;
+
+  beforeEach(() => {
+    stamp = document.createElement('meta');
+    stamp.name = 'build-commit';
+    stamp.content = SHA;
+    document.head.append(stamp);
+  });
+
+  afterEach(() => stamp.remove());
+
+  it('render_stampedPage_linksShortShaToCommit', async () => {
+    const fixture = TestBed.createComponent(ConfigPanel);
+    await fixture.whenStable();
+
+    const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(
+      '.build a',
+    )!;
+    expect(link.textContent?.trim()).toBe('25a7533');
+    expect(link.href).toBe(`https://github.com/jmurdick/ant-sim/commit/${SHA}`);
   });
 });
 
