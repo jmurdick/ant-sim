@@ -59,4 +59,12 @@
   <button type="button" class="secondary" (click)="simulation.restoreDefaults()">
     Restore defaults
   </button>
+
+  <p class="build">
+    @if (build) {
+      Build <a [href]="build.url" target="_blank" rel="noopener">{{ build.label }}</a>
+    } @else {
+      Local build
+    }
+  </p>
 </aside>

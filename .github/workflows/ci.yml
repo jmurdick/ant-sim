@@ -1,0 +1,76 @@
+# Roadmap D2 + D3: every pull request and every push to main is formatted, built and tested;
+# a green main is then published to GitHub Pages at https://jmurdick.github.io/ant-sim/.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch or PR cancels the older run. Deploys never cancel each other
+# half-way (see the deploy job's own group).
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Prettier check
+        run: npx prettier --check .
+
+      - name: Build for Pages
+        run: npx ng build --base-href /ant-sim/
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Exams
+        run: npm run exams
+
+      # Runs on pull requests too, so a build change that breaks the stamp fails before merge.
+      - name: Stamp the commit into the page (read by src/app/build-commit.ts)
+        env:
+          COMMIT: ${{ github.sha }}
+        run: |
+          page=dist/ant-sim/browser/index.html
+          sed -i "s|name=\"build-commit\" content=\"local\"|name=\"build-commit\" content=\"$COMMIT\"|" "$page"
+          grep -q "content=\"$COMMIT\"" "$page" || { echo "build-commit stamp missing from $page"; exit 1; }
+
+      - name: Upload the site
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist/ant-sim/browser
+
+  deploy:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

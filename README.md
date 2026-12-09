@@ -3,14 +3,20 @@
 A browser ant-colony simulation (Angular 21, canvas 2D, emoji sprites) for experimenting with
 behavioural algorithms such as Ant Colony Optimisation.
 
+**Try it:** https://jmurdick.github.io/ant-sim/ (the latest green `main`; the foot of the
+settings panel shows which commit it is).
+
 ## Run
 
 ```bash
 npm install
 npx ng serve --port 4791     # then open http://localhost:4791
-npx ng test --watch=false    # unit tests (Vitest, a few seconds)
+npm test                     # unit tests (Vitest, a few seconds; `npx ng test` to watch)
 npm run exams                # roadmap exams: long multi-seed runs (~70 s); run before committing
 ```
+
+`.github/workflows/ci.yml` runs the Prettier check, the build, the unit tests and the exams on
+every pull request and push to `main`, then publishes a green `main` to GitHub Pages.
 
 ## How it works
 

@@ -35,7 +35,7 @@ the items are listed in build order. Every item lists:
 Built next, before 1.5, so every later item is tested by the pipeline and can be tried on the
 page. Items D1–D3 go in this order.
 
-### D1 Remote repository on GitHub
+### D1 Remote repository on GitHub — **Done** (c9ea16a)
 
 - **Change:** create `jmurdick/ant-sim` on GitHub and push `main` with its history. Feature
   branches are pushed and merged through pull requests from then on.
@@ -49,16 +49,17 @@ page. Items D1–D3 go in this order.
 - **Exam:** a fresh clone builds and passes `npm test` and `npm run exams`; `git status` on a
   Windows checkout is clean after `npx prettier --write .`.
 
-### D2 Pipeline (GitHub Actions)
+### D2 Pipeline (GitHub Actions) — **Built** (`.github/workflows/ci.yml`)
 
 - **Change:** one workflow on every push and pull request: `npm ci`, Prettier check, `ng build`,
   unit tests, then the exams (about 70 s, cheap enough to run every time). Node pinned to the
   version used locally (24). A failing step fails the pull request.
 - **Seam:** `npm test` runs once and exits (no watch) so CI and people run the same command.
 - **Exam:** a pull request with a deliberately broken exam shows a red check, and the fixed
-  version goes green.
+  version goes green. **Passed 2026-12-09:** throwaway PR #3 went red on a broken test (run 48300172041) and green after the revert (run 48300319294). A full run, exams included, takes
+  about 80 s on GitHub's runner.
 
-### D3 Public page (GitHub Pages)
+### D3 Public page (GitHub Pages) — **Built** (deploys from `main`)
 
 - **Change:** after D2 passes on `main`, the workflow builds with `--base-href /ant-sim/` and
   deploys to GitHub Pages at `https://jmurdick.github.io/ant-sim/`. Pull requests only build.
