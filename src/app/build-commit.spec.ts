@@ -33,7 +33,7 @@ describe('readBuildCommit', () => {
 describe('readBuildLink', () => {
   it('readBuildLink_stampedSha_linksShortShaToCommit', () => {
     expect(readBuildLink(pageWith(SHA))).toEqual({
-      label: 'deliberately-wrong',
+      label: '25a7533',
       url: `https://github.com/jmurdick/ant-sim/commit/${SHA}`,
     });
   });
