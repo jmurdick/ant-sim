@@ -4,6 +4,7 @@ import {
   BOOLEAN_FIELDS,
   BooleanConfigKey,
   CONFIG_GROUPS,
+  ConfigGroup,
   NUMERIC_FIELDS,
   NumericConfigField,
 } from '../sim/config-fields';
@@ -23,6 +24,8 @@ export class ConfigPanel {
     fields: NUMERIC_FIELDS.filter((f) => f.group === name),
   }));
   protected readonly toggles = BOOLEAN_FIELDS;
+  /** The one group expanded on first load; the rest start folded so the panel fits on screen. */
+  protected readonly initiallyOpenGroup: ConfigGroup = 'Simulation';
 
   protected readonly digitsByKey = new Map(NUMERIC_FIELDS.map((f) => [f.key, digitsFor(f.step)]));
 

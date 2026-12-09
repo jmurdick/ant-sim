@@ -19,6 +19,14 @@ describe('ConfigPanel', () => {
     expect(element.querySelector(`input[type=range]#cfg-${key}`)).not.toBeNull();
   });
 
+  it('render_firstLoad_opensOnlySimulationGroup', () => {
+    const openGroups = Array.from(element.querySelectorAll('details[open] > summary'), (summary) =>
+      summary.textContent?.trim(),
+    );
+
+    expect(openGroups).toEqual(['Simulation']);
+  });
+
   it('sliderInput_movingEvaporation_updatesSimulationConfig', () => {
     const slider = element.querySelector<HTMLInputElement>('#cfg-evaporation')!;
 

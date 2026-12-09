@@ -1,6 +1,6 @@
 <aside class="panel" aria-label="Simulation settings">
   @for (group of groups; track group.name) {
-    <details open>
+    <details [open]="group.name === initiallyOpenGroup">
       <summary>{{ group.name }}</summary>
       @for (field of group.fields; track field.key) {
         <div class="field">
@@ -38,7 +38,7 @@
     </details>
   }
 
-  <details open>
+  <details>
     <summary>Display</summary>
     @for (toggle of toggles; track toggle.key) {
       <label class="toggle">
