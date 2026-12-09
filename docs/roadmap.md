@@ -56,7 +56,9 @@ page. Items D1–D3 go in this order.
   version used locally (24). A failing step fails the pull request.
 - **Seam:** `npm test` runs once and exits (no watch) so CI and people run the same command.
 - **Exam:** a pull request with a deliberately broken exam shows a red check, and the fixed
-  version goes green.
+  version goes green. **Passed 2026-12-09:** throwaway PR #3 went red on a broken test (run
+  48300172041) and green after the revert (run 48300319294). A full run, exams included, takes
+  about 80 s on GitHub's runner.
 
 ### D3 Public page (GitHub Pages) — **Built** (deploys from `main`)
 
